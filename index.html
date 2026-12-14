@@ -1042,7 +1042,7 @@
 
         <div class="tp-dash-right">
           <div class="tp-gateway-box" id="tpGatewayMenu">
-            <div class="tp-gateway-titlebar">Gateway of Tally</div>
+            <div class="tp-gateway-titlebar">Gateway of ERP</div>
 
             <div class="tp-gw-sec-head">MASTERS</div>
             <div class="tp-gw-opt tp-selected" data-gw-key="C" onclick="openPartyMasterModal(false, '')"><span><span class="tp-key">C</span>reate (Party/Item)</span><span>F2</span></div>
@@ -1866,7 +1866,7 @@
   <!-- BOTTOM STATUS BAR -->
   <div class="bottom-status-bar">
     <div><span style="color:#4ade80;">●</span> <span id="footerDbStatus">Database Connected</span> &nbsp;|&nbsp; DHRUVA Billing ERP v2.5</div>
-    <div style="font-style:italic; color:#fef08a;">Authorised MARG / DHRUVA ERP PARTNER</div>
+    
     <div>🛡️ Enter: Next | Esc: Back &nbsp;|&nbsp; Hotkeys: F8 Sale | F9 Purchase</div>
   </div>
 </div>
@@ -7350,6 +7350,7 @@
     if (currentActiveScreen === 'billing') {
       if (e.key === 'Enter' && active && active.classList.contains('step-nav')) {
         if (active.id === 'btnSaveBill') { e.preventDefault(); saveMargBill(); return; }
+        if (active.id === 'billDiscount') { e.preventDefault(); focusElementSafely(document.getElementById('btnSaveBill')); return; }
         e.preventDefault();
         if (active.id === 'partyName' && active.value.trim()) {
           const saleTypeEl = document.getElementById('docSaleType');
@@ -10588,7 +10589,7 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
 </style>
 
 <div class="tally-right-rail" id="tallyRightButtonBar" aria-label="Tally Function Bar">
-  <div class="tally-right-rail-head">TALLY KEYS</div>
+  <div class="tally-right-rail-head">Shortcut key</div>
   <button type="button" class="tally-rail-btn" onclick="showScreen('gateway')"><span>Gateway</span><span class="fk">Alt+G</span></button>
   <button type="button" class="tally-rail-btn" onclick="openBilling('Sale')"><span>Sale</span><span class="fk">F8</span></button>
   <button type="button" class="tally-rail-btn" onclick="openBilling('Purchase')"><span>Purchase</span><span class="fk">F9</span></button>
@@ -10812,7 +10813,7 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
 
       localStorage.setItem('dhruva_numerical_hsns_db', JSON.stringify(numHsnDB));
       window.refreshNumericalHsnSelect(newCode);
-      if (typeof syncStorage === 'function') syncStorage();D
+      if (typeof syncStorage === 'function') syncStorage();
       window.closeHsnMasterModal();
     };
 
