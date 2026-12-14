@@ -1542,7 +1542,12 @@
           <button type="button" class="action-btn btn-orange" onclick="showStockValuationFilterModal()">⚙️ Filter Options</button>
           <button type="button" class="action-btn btn-secondary" onclick="window.print()">🖨️ Print</button>
         </div>
-        <div id="finReportControls" style="display:none; gap:6px; align-items:center;">
+        <div id="finReportControls" style="display:none; gap:6px; align-items:center; flex-wrap:wrap;">
+          <label style="font-weight:bold; font-size:11px;">Manual Op.Stock ₹:</label>
+          <input type="number" id="manualOpeningStockVal" step="0.01" placeholder="Auto" style="width:95px; padding:2px 5px;" oninput="saveManualStockOverrides()" onchange="refreshActiveFinancialReport()">
+          <label style="font-weight:bold; font-size:11px;">Manual Cl.Stock ₹:</label>
+          <input type="number" id="manualClosingStockVal" step="0.01" placeholder="Auto" style="width:95px; padding:2px 5px;" oninput="saveManualStockOverrides()" onchange="refreshActiveFinancialReport()">
+          <button type="button" class="action-btn btn-secondary" style="padding:3px 7px; font-size:10.5px;" onclick="clearManualStockOverrides()">Auto Stock</button>
           <label style="font-weight:bold; font-size:11.5px;">Upto Date:</label>
           <input type="date" id="finUptoDate" style="width:135px;" onchange="refreshActiveFinancialReport()">
           <button type="button" class="action-btn btn-secondary" onclick="window.print()">🖨️ Print</button>
@@ -2087,6 +2092,9 @@
       <div class="field-group"><label>GST %</label><select id="im_gst" class="im-nav"></select></div>
       <div class="field-group"><label>Default Purchase Rate (Excl. GST) ₹</label><input type="number" id="im_purRate" class="im-nav" value="0.00" step="0.01"></div>
       <div class="field-group"><label>Default MRP (Per Strip) ₹</label><input type="number" id="im_mrp" class="im-nav" value="0.00" step="0.01"></div>
+      <div class="form-section-banner">Opening Stock (Item Master)</div>
+      <div class="field-group"><label>Item Opening Stock (Pcs)</label><input type="number" id="im_openStock" class="im-nav" value="0" min="0" step="1"></div>
+      <div class="field-group"><label>Opening Batch &amp; Expiry</label><div style="display:flex; gap:4px;"><input type="text" id="im_openBatch" class="im-nav" placeholder="Batch" value="MAIN"><input type="text" id="im_openExp" class="im-nav" placeholder="MM/YYYY"></div></div>
     </div>
     <div style="display:flex; justify-content:flex-end; gap:6px; padding:8px 12px; background:#f1f5f9;">
       <button type="button" class="action-btn btn-secondary" onclick="closeItemModal()">Cancel</button>
@@ -6333,7 +6341,15 @@
       packing, convQty,
       rack: document.getElementById('im_rack').value,
       hsn, gst, purRate, mrp,
-      batches: []
+      openingStock: parseFloat(document.getElementById('im_openStock')?.value) || 0,
+      batches: ((parseFloat(document.getElementById('im_openStock')?.value) || 0) > 0)
+        ? [{
+            batchNo: (document.getElementById('im_openBatch')?.value || 'MAIN').trim() || 'MAIN',
+            exp: (document.getElementById('im_openExp')?.value || '-').trim() || '-',
+            stock: parseFloat(document.getElementById('im_openStock')?.value) || 0,
+            mrp: mrp
+          }]
+        : []
     });
     syncStorage();
 
@@ -10825,5 +10841,284 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
     }
   })();
 </script>
-</body>
-</html>
+
+<script>
+  (function() {
+    const MAN_OP_KEY = 'dhruva_manual_opening_stock_val';
+    const MAN_CL_KEY = 'dhruva_manual_closing_stock_val';
+    let lastSeenOpeningStock = null;
+
+    function getNumericOpeningStock() {
+      const sOp = localStorage.getItem(MAN_OP_KEY);
+      if (sOp !== null && sOp.trim() !== '' && !isNaN(parseFloat(sOp))) {
+        return parseFloat(sOp);
+      }
+      const items = Array.isArray(window.inventoryDB) ? window.inventoryDB : [];
+      return items.reduce((sum, it) => {
+        const conv = Math.max(1, Number(it.convQty) || 1);
+        const opPcs = Number(it.openingStock) || 0;
+        const rateStrip = Number(it.purRate) || 0;
+        return sum + ((opPcs / conv) * rateStrip);
+      }, 0);
+    }
+
+    // Whenever Opening Stock changes, automatically recalculate & update Closing Stock
+    // Formula: Closing Stock = Opening Stock + Purchase - Sales (with manual closing override if explicitly entered)
+    function recalculateClosingStockFromOpening(baseClosing, purchaseTotal, salesTotal, forceFromOpeningChange) {
+      const opVal = getNumericOpeningStock();
+      const sCl = localStorage.getItem(MAN_CL_KEY);
+      const clEl = document.getElementById('manualClosingStockVal');
+
+      if (forceFromOpeningChange) {
+        // Opening stock was changed: update Closing Stock dynamically (Opening + Purchase - Sales)
+        const updatedClosing = Math.max(0, +(opVal + (Number(purchaseTotal) || 0) - (Number(salesTotal) || 0)).toFixed(2));
+        localStorage.setItem(MAN_CL_KEY, String(updatedClosing));
+        if (clEl && document.activeElement !== clEl) {
+          clEl.value = updatedClosing.toFixed(2);
+        }
+        return updatedClosing;
+      }
+
+      if (sCl !== null && sCl.trim() !== '' && !isNaN(parseFloat(sCl))) {
+        return parseFloat(sCl);
+      }
+
+      return Number(baseClosing) || 0;
+    }
+
+    window.saveManualStockOverrides = function() {
+      const opEl = document.getElementById('manualOpeningStockVal');
+      const clEl = document.getElementById('manualClosingStockVal');
+
+      const prevOp = lastSeenOpeningStock;
+      let openingChanged = false;
+
+      if (opEl) {
+        const rawOp = opEl.value.trim();
+        if (rawOp === '') {
+          localStorage.removeItem(MAN_OP_KEY);
+        } else if (!isNaN(parseFloat(rawOp))) {
+          localStorage.setItem(MAN_OP_KEY, rawOp);
+        }
+        const curOp = getNumericOpeningStock();
+        if (prevOp === null || Math.abs(curOp - prevOp) > 0.0001) {
+          openingChanged = true;
+          lastSeenOpeningStock = curOp;
+        }
+      }
+
+      if (clEl && !openingChanged) {
+        const rawCl = clEl.value.trim();
+        if (rawCl === '') {
+          localStorage.removeItem(MAN_CL_KEY);
+        } else if (!isNaN(parseFloat(rawCl))) {
+          localStorage.setItem(MAN_CL_KEY, rawCl);
+        }
+      }
+
+      if (typeof activeFinReportType !== 'undefined' && activeFinReportType === 'pl') {
+        renderProfitLossExactSheet(openingChanged);
+      } else if (typeof refreshActiveFinancialReport === 'function') {
+        refreshActiveFinancialReport();
+      }
+    };
+
+    window.clearManualStockOverrides = function() {
+      localStorage.removeItem(MAN_OP_KEY);
+      localStorage.removeItem(MAN_CL_KEY);
+      lastSeenOpeningStock = null;
+      const opEl = document.getElementById('manualOpeningStockVal');
+      const clEl = document.getElementById('manualClosingStockVal');
+      if (opEl) opEl.value = '';
+      if (clEl) clEl.value = '';
+      if (typeof activeFinReportType !== 'undefined' && activeFinReportType === 'pl') {
+        renderProfitLossExactSheet(false);
+      } else if (typeof refreshActiveFinancialReport === 'function') {
+        refreshActiveFinancialReport();
+      }
+    };
+
+    function syncStockInputsFromStorage(closingVal) {
+      const opEl = document.getElementById('manualOpeningStockVal');
+      const clEl = document.getElementById('manualClosingStockVal');
+      const sOp = localStorage.getItem(MAN_OP_KEY);
+      const sCl = localStorage.getItem(MAN_CL_KEY);
+      if (opEl && sOp !== null && document.activeElement !== opEl) opEl.value = sOp;
+      if (clEl && document.activeElement !== clEl) {
+        if (sCl !== null && sCl.trim() !== '') clEl.value = sCl;
+        else if (typeof closingVal === 'number' && !isNaN(closingVal)) clEl.value = closingVal.toFixed(2);
+      }
+    }
+
+    const _origComputeGroups = window.computeAccountingGroups;
+    window.computeAccountingGroups = function(uptoIso, forceFromOpeningChange) {
+      const base = (typeof _origComputeGroups === 'function') ? _origComputeGroups(uptoIso) : {};
+
+      const purchaseTotal = Number(base.purchaseTotal) || 0;
+      const salesTotal = Number(base.salesTotal) || 0;
+      const directExp = Number(base.directExp) || 0;
+      const directInc = Number(base.directInc) || 0;
+      const indirectExp = Number(base.indirectExp) || 0;
+      const otherExp = Number(base.otherExp) || 0;
+      const indirectInc = Number(base.indirectInc) || 0;
+
+      const openingStock = getNumericOpeningStock();
+      if (lastSeenOpeningStock === null) {
+        lastSeenOpeningStock = openingStock;
+      }
+
+      const closingStock = recalculateClosingStockFromOpening(
+        base.closingStock,
+        purchaseTotal,
+        salesTotal,
+        !!forceFromOpeningChange
+      );
+
+      const tradingDr = openingStock + purchaseTotal + directExp;
+      const tradingCr = salesTotal + closingStock + directInc;
+      const grossDiff = tradingCr - tradingDr;
+      const netDiff = (grossDiff + indirectInc) - (indirectExp + otherExp);
+
+      const currentAssetsVal = Math.max(0, Number(base.debtorsNet) || 0) + Math.max(0, Number(base.cashBankNet) || 0) + closingStock;
+
+      return {
+        ...base,
+        purchaseTotal,
+        salesTotal,
+        directExp,
+        directInc,
+        indirectExp,
+        otherExp,
+        indirectInc,
+        openingStock,
+        closingStock,
+        grossDiff,
+        netDiff,
+        currentAssetsVal
+      };
+    };
+
+    function renderProfitLossExactSheet(forceFromOpeningChange) {
+      activeFinReportType = 'pl';
+      showScreen('reports');
+      setActiveSidebarBtn('navBtnPl');
+      document.getElementById('repTitle').innerText = 'P & L ACCOUNT (Click any head or press Enter to Drill-Down)';
+      const finCtrl = document.getElementById('finReportControls');
+      const uptoEl = document.getElementById('finUptoDate');
+      if (finCtrl) finCtrl.style.display = 'flex';
+      if (uptoEl && !uptoEl.value) uptoEl.value = new Date().toISOString().split('T')[0];
+
+      const upto = uptoEl ? uptoEl.value : '';
+      const hdr = getMargSheetHeader(`PROFIT & LOSS A/C UPTO : ${upto ? upto.split('-').reverse().join('/') : ''}`, upto);
+      const g = window.computeAccountingGroups(upto, !!forceFromOpeningChange);
+
+      syncStockInputsFromStorage(g.closingStock);
+
+      const isGrossLoss = g.grossDiff < 0;
+      const grossAmt = Math.abs(g.grossDiff);
+      const grossPct = g.salesTotal > 0 ? ((grossAmt / g.salesTotal) * 100).toFixed(2) : '0.00';
+      const tradingTotal = Math.max(g.openingStock + g.purchaseTotal + g.directExp, g.salesTotal + g.closingStock + g.directInc);
+
+      const isNetLoss = g.netDiff < 0;
+      const netAmt = Math.abs(g.netDiff);
+      const netPct = g.salesTotal > 0 ? ((netAmt / g.salesTotal) * 100).toFixed(2) : '0.00';
+      const plTotal = Math.max(
+        (isGrossLoss ? grossAmt : 0) + g.indirectExp + g.otherExp + (!isNetLoss ? netAmt : 0),
+        (!isGrossLoss ? grossAmt : 0) + g.indirectInc + (isNetLoss ? netAmt : 0)
+      );
+
+      document.getElementById('repContainer').innerHTML = `
+        <div class="marg-classic-sheet">
+          ${hdr.bar}
+          ${hdr.firm}
+          <table class="marg-classic-table" id="finMainTable">
+            <thead>
+              <tr>
+                <th style="width:28%; text-align:left;">Particulars</th>
+                <th class="num" style="width:22%;">Dr. Amount</th>
+                <th class="marg-v-sep" style="width:28%; text-align:left;">Particulars</th>
+                <th class="num" style="width:22%;">Cr. Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="drill-cell" onclick="drillDownIntoGroup('OPENING_STOCK', 'Opening Stock')">Opening Stock</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('OPENING_STOCK', 'Opening Stock')">${g.openingStock > 0 ? formatIndianMoney(g.openingStock) : ''}</td>
+                <td class="marg-v-sep drill-cell" onclick="drillDownIntoGroup('SALES_AC', 'Sales Account')">Sales A/c</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('SALES_AC', 'Sales Account')">${g.salesTotal > 0 ? formatIndianMoney(g.salesTotal) : ''}</td>
+              </tr>
+              <tr>
+                <td class="drill-cell" onclick="drillDownIntoGroup('PURCHASE_AC', 'Purchase Account')">Purchase A/c</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('PURCHASE_AC', 'Purchase Account')">${g.purchaseTotal > 0 ? formatIndianMoney(g.purchaseTotal) : ''}</td>
+                <td class="marg-v-sep drill-cell" onclick="drillDownIntoGroup('CLOSING_STOCK', 'Closing Stock')">Closing Stock</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('CLOSING_STOCK', 'Closing Stock')">${g.closingStock > 0 ? formatIndianMoney(g.closingStock) : ''}</td>
+              </tr>
+              <tr>
+                <td class="drill-cell" onclick="drillDownIntoGroup('DIRECT_EXP', 'Expenses (Direct)')">Expenses (Direct)</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('DIRECT_EXP', 'Expenses (Direct)')">${g.directExp > 0 ? formatIndianMoney(g.directExp) : ''}</td>
+                <td class="marg-v-sep drill-cell" onclick="drillDownIntoGroup('DIRECT_INC', 'Income (Direct)')">Income (Direct)</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('DIRECT_INC', 'Income (Direct)')">${g.directInc > 0 ? formatIndianMoney(g.directInc) : ''}</td>
+              </tr>
+              <tr>
+                <td style="color:#15803d;">${!isGrossLoss ? `Gross Profit &nbsp; <span style="color:#dc2626;">${grossPct} %</span>` : ''}</td>
+                <td class="num" style="color:#15803d;">${!isGrossLoss ? formatIndianMoney(grossAmt) : ''}</td>
+                <td class="marg-v-sep" style="color:#15803d;">${isGrossLoss ? `Gross Loss &nbsp; <span style="color:#dc2626;">${grossPct} %</span>` : ''}</td>
+                <td class="num" style="color:#15803d;">${isGrossLoss ? formatIndianMoney(grossAmt) : ''}</td>
+              </tr>
+              <tr>
+                <td></td>
+                <td class="num" style="border-top:1px solid #000; padding-top:4px;">${formatIndianMoney(tradingTotal)}</td>
+                <td class="marg-v-sep"></td>
+                <td class="num" style="border-top:1px solid #000; padding-top:4px;">${formatIndianMoney(tradingTotal)}</td>
+              </tr>
+              <tr>
+                <td style="color:#15803d;">${isGrossLoss ? 'Gross Loss b/f' : ''}</td>
+                <td class="num" style="color:#15803d;">${isGrossLoss ? formatIndianMoney(grossAmt) : ''}</td>
+                <td class="marg-v-sep" style="color:#15803d;">${!isGrossLoss ? 'Gross Profit b/f' : ''}</td>
+                <td class="num" style="color:#15803d;">${!isGrossLoss ? formatIndianMoney(grossAmt) : ''}</td>
+              </tr>
+              <tr>
+                <td class="drill-cell" onclick="drillDownIntoGroup('INDIRECT_EXP', 'Expenses (Indirect)')">Expenses (Indirect)</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('INDIRECT_EXP', 'Expenses (Indirect)')">${g.indirectExp > 0 ? formatIndianMoney(g.indirectExp) : ''}</td>
+                <td class="marg-v-sep drill-cell" onclick="drillDownIntoGroup('INDIRECT_INC', 'Income (Revenue)')">Income (Revenue)</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('INDIRECT_INC', 'Income (Revenue)')">${g.indirectInc > 0 ? formatIndianMoney(g.indirectInc) : ''}</td>
+              </tr>
+              <tr>
+                <td class="drill-cell" onclick="drillDownIntoGroup('OTHER_EXP', 'Other Expenses')">Other Expenses</td>
+                <td class="num drill-cell" onclick="drillDownIntoGroup('OTHER_EXP', 'Other Expenses')">${g.otherExp > 0 ? formatIndianMoney(g.otherExp) : ''}</td>
+                <td class="marg-v-sep"></td>
+                <td class="num"></td>
+              </tr>
+              <tr>
+                <td colspan="2" style="${!isNetLoss ? 'background:#15803d; color:#fff;' : ''}">${!isNetLoss ? `Net Profit &nbsp;&nbsp; ${netPct} % &nbsp;&nbsp;&nbsp; ${formatIndianMoney(netAmt)}` : ''}</td>
+                <td colspan="2" class="marg-v-sep" style="${isNetLoss ? 'background:#dc2626; color:#fff;' : ''}">${isNetLoss ? `Net Loss &nbsp;&nbsp; ${netPct} % &nbsp;&nbsp;&nbsp; ${formatIndianMoney(netAmt)}` : ''}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="marg-sheet-footer" style="display:grid; grid-template-columns: 28% 22% 28% 22%; align-items:center;">
+            <div style="color:#1d4ed8;">T o t a l</div>
+            <div class="num" style="color:#1d4ed8; padding-right:12px;">${formatIndianMoney(plTotal)}</div>
+            <div class="marg-v-sep" style="color:#1d4ed8; padding-left:12px;">T o t a l</div>
+            <div class="num" style="color:#1d4ed8; padding-right:12px;">${formatIndianMoney(plTotal)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openProfitLossScreen = function(keepStack) {
+      if (!keepStack) { finDrillStack = []; finSelectedRowIdx = 0; }
+      renderProfitLossExactSheet(false);
+    };
+
+    const _origOpenItemModal = window.openItemMasterModal;
+    window.openItemMasterModal = function(isEdit, val) {
+      if (typeof _origOpenItemModal === 'function') _origOpenItemModal(isEdit, val);
+      const opInp = document.getElementById('im_openStock');
+      const bInp = document.getElementById('im_openBatch');
+      const eInp = document.getElementById('im_openExp');
+      if (opInp) opInp.value = '0';
+      if (bInp) bInp.value = 'MAIN';
+      if (eInp) eInp.value = '';
+    };
+  })();
+</script>
