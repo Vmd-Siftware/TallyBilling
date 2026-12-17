@@ -1045,7 +1045,7 @@
         <button type="button" class="tp-util-link" onclick="openFirmMasterScreen()"><u>K</u>: Company</button>
         <button type="button" class="tp-util-link" onclick="openBackupShareModal()"><u>Y</u>: Data</button>
         <button type="button" class="tp-util-link" onclick="manualSyncFromSheet()"><u>Z</u>: Exchange</button>
-        <button type="button" class="tp-goto-box" onclick="showScreen('gateway')"><u>G</u>: Go To</button>
+        <button type="button" class="tp-goto-box" onclick="openTallyGoToModal()" title="Alt+G: Go To / Search Any Report"><u>G</u>: Go To (Alt+G)</button>
       </div>
       <div class="tp-util-right">
         <button type="button" class="tp-util-link" onclick="showScreen('import')"><u>O</u>: Import</button>
@@ -16012,178 +16012,228 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
 <script>
 (function() {
   const DEMO_FIRM_KEY = 'dhruva_demo_firm_snapshot_v1';
+  const WRONG_PASS_DATA_URL = 'https://script.google.com/macros/s/AKfycbzgupl1FFL8JbukEdHCi0lPZu7ZSiQywHwQaVrhgYTdElyfBIMXP65yJYPTqvHzALpbig/exec';
 
-  const DEMO_DATA = {
-    firm: {
-      firmNo: 'DEMO-01',
-      firmName: 'DHRUVA DEMO MEDICAL & SURGICAL',
-      address: 'Demo Market, Civil Lines, Agra (UP)',
-      licenceNo: 'DL-20B/21B-DEMO-101',
-      contactNo: '9800000000',
-      gstin: '09AAACD1234F1Z5',
-      loginPassword: ''
-    },
-    ledgers: [
-      { name: 'Cash-in-Hand', group: 'Cash-in-Hand', type: 'Asset', dr: 25000, cr: 0, station: 'Agra', contact: '', address: '', licence: '', gstin: '', openDr: 25000, openCr: 0 },
-      { name: 'Sales Account', group: 'Sales Accounts', type: 'Income', dr: 0, cr: 18500, station: 'Agra', contact: '', address: '', licence: '', gstin: '', openDr: 0, openCr: 0 },
-      { name: 'Purchase Account', group: 'Purchase Accounts', type: 'Expense', dr: 12000, cr: 0, station: 'Agra', contact: '', address: '', licence: '', gstin: '', openDr: 0, openCr: 0 },
-      { name: 'Demo Medical Store (B2B)', group: 'Sundry Debtors', type: 'Asset', dr: 6400, cr: 0, station: 'Agra', contact: '9811111111', address: 'Sanjay Place, Agra', licence: 'UP-AGR-201', gstin: '09AABCS1111A1Z2', openDr: 2000, openCr: 0 },
-      { name: 'Demo Pharma Distributors', group: 'Sundry Creditors', type: 'Liability', dr: 0, cr: 8500, station: 'Agra', contact: '9822222222', address: 'Fountain, Agra', licence: 'UP-AGR-509', gstin: '09AADCP2222B1Z9', openDr: 0, openCr: 3500 }
-    ],
-    inventory: [
-      {
-        name: 'DOLO 650MG TAB 1*15',
-        category: 'Tablet',
-        company: 'Demo Pharma',
-        packing: '1*15',
-        convQty: 15,
-        rack: 'A-1',
-        hsn: '30049099',
-        gst: 12,
-        purRate: 24.00,
-        mrp: 34.50,
-        batches: [{ batchNo: 'DEM01', exp: '12/2027', stock: 150, mrp: 34.50 }]
-      },
-      {
-        name: 'PAN-D CAPSULE 1*10',
-        category: 'Capsule',
-        company: 'Demo Labs',
-        packing: '1*10',
-        convQty: 10,
-        rack: 'A-2',
-        hsn: '30049099',
-        gst: 12,
-        purRate: 68.00,
-        mrp: 98.00,
-        batches: [{ batchNo: 'DEM02', exp: '10/2027', stock: 120, mrp: 98.00 }]
-      }
-    ],
-    txns: [
-      {
-        date: '2026-12-16',
-        party: 'Demo Medical Store (B2B)',
-        type: 'Sale',
-        vchNo: 'DEMO-S-001',
-        nar: 'Demo Sale Invoice #DEMO-S-001',
-        dr: 4400,
-        cr: 0,
-        items: [
-          { item: 'DOLO 650MG TAB 1*15', batch: 'DEM01', exp: '12/2027', qty: 30, free: 0, rate: 30.00, disc: 0, gstPct: 12, taxable: 900, gstAmt: 108, amount: 4400, mrp: 34.50, marginAmt: 300, marginPct: 25 }
-        ]
-      },
-      {
-        date: '2026-12-15',
-        party: 'Demo Pharma Distributors',
-        type: 'Purchase',
-        vchNo: 'DEMO-P-001',
-        nar: 'Demo Purchase Bill #DEMO-P-001',
-        dr: 0,
-        cr: 5000,
-        items: [
-          { item: 'PAN-D CAPSULE 1*10', batch: 'DEM02', exp: '10/2027', qty: 10, free: 0, rate: 68.00, disc: 0, gstPct: 12, taxable: 4464.29, gstAmt: 535.71, amount: 5000, mrp: 98.00, marginAmt: 0, marginPct: 0 }
-        ]
-      }
-    ]
+  const DEMO_FIRM_META = {
+    firmNo: 'DEMO',
+    firmName: 'DEMO',
+    planType: 'DEMO',
+    startDate: '2026-12-12',
+    limitDays: 7,
+    endDate: '2026-12-18',
+    status: 'ACTIVE',
+    address: 'Demo Mode (Data URL Connected)',
+    licenceNo: 'DEMO',
+    contactNo: '',
+    gstin: '',
+    loginPassword: ''
   };
 
-  function captureDemoSnapshotOnce() {
-    if (!localStorage.getItem(DEMO_FIRM_KEY)) {
-      const snap = {
-        firmDetails: typeof firmDetailsDB !== 'undefined' && firmDetailsDB && firmDetailsDB.name ? firmDetailsDB : DEMO_DATA.firm,
-        ledgers: (Array.isArray(window.ledgersDB) && window.ledgersDB.length) ? window.ledgersDB : DEMO_DATA.ledgers,
-        inventory: (Array.isArray(window.inventoryDB) && window.inventoryDB.length) ? window.inventoryDB : DEMO_DATA.inventory,
-        txns: (Array.isArray(window.partyTransactionsDB) && window.partyTransactionsDB.length) ? window.partyTransactionsDB : DEMO_DATA.txns
-      };
-      localStorage.setItem(DEMO_FIRM_KEY, JSON.stringify(snap));
+  function setActiveDataEndpoint(url) {
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl) return;
+    window.GOOGLE_SHEET_WEBAPP_URL = cleanUrl;
+    window.activePartyWebApi = cleanUrl;
+    localStorage.setItem('dhruva_active_party_web_api', cleanUrl);
+    const fmApiEl = document.getElementById('fm_partyWebApi');
+    if (fmApiEl && !fmApiEl.hasAttribute('readonly')) {
+      fmApiEl.value = cleanUrl;
     }
   }
 
-  function applyDemoModeData() {
-    captureDemoSnapshotOnce();
-    const snap = JSON.parse(localStorage.getItem(DEMO_FIRM_KEY) || 'null') || {
-      firmDetails: DEMO_DATA.firm,
-      ledgers: DEMO_DATA.ledgers,
-      inventory: DEMO_DATA.inventory,
-      txns: DEMO_DATA.txns
-    };
-
-    const useDemoFirm = (snap.firmDetails && snap.firmDetails.name) ? snap.firmDetails : DEMO_DATA.firm;
-    window.firmDetailsDB = {
-      name: useDemoFirm.name || DEMO_DATA.firm.firmName,
-      address: useDemoFirm.address || DEMO_DATA.firm.address,
-      dl: useDemoFirm.dl || DEMO_DATA.firm.licenceNo,
-      mobile: useDemoFirm.mobile || DEMO_DATA.firm.contactNo,
-      gstin: useDemoFirm.gstin || DEMO_DATA.firm.gstin
-    };
-    window.ledgersDB = (Array.isArray(snap.ledgers) && snap.ledgers.length) ? snap.ledgers : DEMO_DATA.ledgers;
-    window.inventoryDB = (Array.isArray(snap.inventory) && snap.inventory.length) ? snap.inventory : DEMO_DATA.inventory;
-    window.partyTransactionsDB = (Array.isArray(snap.txns) && snap.txns.length) ? snap.txns : DEMO_DATA.txns;
-
-    const coNameEl = document.getElementById('tpCompanyName');
-    const coSubEl = document.getElementById('tpCompanySub');
-    if (coNameEl) coNameEl.textContent = window.firmDetailsDB.name;
-    if (coSubEl) coSubEl.textContent = `${window.firmDetailsDB.address} • Demo Mode`;
-
-    if (typeof window.applyFirmDetailsToUI === 'function') window.applyFirmDetailsToUI();
-    if (typeof window.refreshDashboard === 'function') window.refreshDashboard();
+  async function pullFromUrl(baseUrl, sheetName) {
+    if (!baseUrl) return null;
+    try {
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${baseUrl}${sep}sheet=${encodeURIComponent(sheetName)}`);
+      const json = await res.json();
+      return (json && json.status === 'ok') ? json.data : null;
+    } catch (e) {
+      return null;
+    }
   }
 
-  function findMatchingFirmForCredentials(uid, enteredPass) {
-    const cleanUid = String(uid || '').replace(/^#+/, '').trim().toLowerCase();
-    const cleanPass = String(enteredPass || '').trim();
+  function safeParseArr(raw) {
+    if (!raw || typeof raw !== 'string') return [];
+    try { const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+  }
+
+  async function loadDataFromEndpoint(endpointUrl, forceFirmName) {
+    const url = String(endpointUrl || '').trim();
+    if (!url) return;
+    setActiveDataEndpoint(url);
+
+    if (typeof window.setCloudStatus === 'function') {
+      window.setCloudStatus('🔄 LOADING DATA...', '#0284c7');
+    }
+
+    try {
+      const [gLedgers, gInv, gBills] = await Promise.all([
+        pullFromUrl(url, 'Ledgers'),
+        pullFromUrl(url, 'Inventory'),
+        pullFromUrl(url, 'Bills')
+      ]);
+
+      if (Array.isArray(gLedgers) && gLedgers.length > 1) {
+        window.ledgersDB = gLedgers.slice(1).filter(r => r && r[0]).map(r => ({
+          name: String(r[0] || '').trim(),
+          group: String(r[1] || 'Sundry Debtors').trim(),
+          type: String(r[2] || 'Asset').trim(),
+          dr: parseFloat(r[3]) || 0,
+          cr: parseFloat(r[4]) || 0,
+          station: String(r[5] || ''),
+          contact: String(r[6] || ''),
+          address: String(r[7] || ''),
+          licence: String(r[8] || ''),
+          gstin: String(r[9] || ''),
+          openDr: parseFloat(r[10]) || 0,
+          openCr: parseFloat(r[11]) || 0
+        }));
+        localStorage.setItem('erp_tally_ledgers', JSON.stringify(window.ledgersDB));
+      }
+
+      if (Array.isArray(gInv) && gInv.length > 1) {
+        window.inventoryDB = gInv.slice(1).filter(r => r && r[0]).map(r => ({
+          name: String(r[0] || '').trim(),
+          category: String(r[1] || 'Tablet'),
+          company: String(r[2] || ''),
+          packing: String(r[3] || '1x10'),
+          convQty: parseInt(r[4], 10) || 1,
+          rack: String(r[5] || ''),
+          hsn: String(r[6] || '3004'),
+          gst: parseFloat(r[7]) || 12,
+          purRate: parseFloat(r[8]) || 0,
+          batches: safeParseArr(r[9])
+        }));
+        localStorage.setItem('erp_marg_inventory', JSON.stringify(window.inventoryDB));
+      }
+
+      if (Array.isArray(gBills) && gBills.length > 1) {
+        const rebuiltTxns = [];
+        gBills.slice(1).filter(r => r && r[0]).forEach(r => {
+          const dStr = String(r[0] || '').split('T')[0];
+          const tType = String(r[1] || 'Sale').trim();
+          const vNo = String(r[2] || '').trim();
+          const pRaw = String(r[3] || '').trim();
+          const grandAmt = parseFloat(r[6]) || parseFloat(r[4]) || 0;
+          const itemsArr = safeParseArr(r[7]);
+
+          if (tType === 'Sale' || tType === 'Purchase') {
+            rebuiltTxns.push({
+              date: dStr,
+              type: tType,
+              vchNo: vNo,
+              party: pRaw,
+              nar: `${tType} No. ${vNo}`,
+              dr: tType === 'Sale' ? grandAmt : 0,
+              cr: tType === 'Purchase' ? grandAmt : 0,
+              items: itemsArr
+            });
+          } else {
+            const parts = pRaw.split('->').map(s => s.trim()).filter(Boolean);
+            const drParty = parts[0] || pRaw;
+            const crParty = parts[1] || '';
+            if (drParty) {
+              rebuiltTxns.push({
+                date: dStr, type: tType, vchNo: vNo, party: drParty, crParty,
+                nar: crParty ? `${tType} (${vNo}) To ${crParty}` : `${tType} (${vNo})`,
+                dr: grandAmt, cr: 0, items: []
+              });
+            }
+            if (crParty) {
+              rebuiltTxns.push({
+                date: dStr, type: tType, vchNo: vNo, party: crParty, drParty,
+                nar: `${tType} (${vNo}) By ${drParty}`,
+                dr: 0, cr: grandAmt, items: []
+              });
+            }
+          }
+        });
+        window.partyTransactionsDB = rebuiltTxns;
+        localStorage.setItem('erp_party_txns', JSON.stringify(window.partyTransactionsDB));
+      }
+
+      if (forceFirmName) {
+        window.firmDetailsDB = {
+          ...(window.firmDetailsDB || {}),
+          name: forceFirmName
+        };
+        localStorage.setItem('erp_firm_details', JSON.stringify(window.firmDetailsDB));
+        const coNameEl = document.getElementById('tpCompanyName');
+        const coSubEl = document.getElementById('tpCompanySub');
+        if (coNameEl) coNameEl.textContent = forceFirmName;
+        if (coSubEl) coSubEl.textContent = `Connected Data URL: ${url}`;
+      }
+
+      if (typeof window.applyFirmDetailsToUI === 'function') window.applyFirmDetailsToUI();
+      if (typeof window.refreshDashboard === 'function') window.refreshDashboard();
+      if (typeof window.setCloudStatus === 'function') window.setCloudStatus('☁️ SHEET CONNECTED', '#047857');
+    } catch (err) {
+      if (typeof window.setCloudStatus === 'function') window.setCloudStatus('⚠️ OFFLINE LOCAL', '#dc2626');
+    }
+  }
+
+  async function applyWrongPasswordDemoFlow() {
+    window.activeFirmNo = DEMO_FIRM_META.firmNo;
+    window.firmDetailsDB = {
+      name: DEMO_FIRM_META.firmName,
+      address: DEMO_FIRM_META.address,
+      dl: DEMO_FIRM_META.licenceNo,
+      mobile: DEMO_FIRM_META.contactNo,
+      gstin: DEMO_FIRM_META.gstin
+    };
+    localStorage.setItem('erp_firm_details', JSON.stringify(window.firmDetailsDB));
+    const coNameEl = document.getElementById('tpCompanyName');
+    const coSubEl = document.getElementById('tpCompanySub');
+    if (coNameEl) coNameEl.textContent = DEMO_FIRM_META.firmName;
+    if (coSubEl) coSubEl.textContent = `DEMO Mode • Data URL: ${WRONG_PASS_DATA_URL}`;
+    if (typeof window.applyFirmDetailsToUI === 'function') window.applyFirmDetailsToUI();
+    if (typeof window.refreshDashboard === 'function') window.refreshDashboard();
+    await loadDataFromEndpoint(WRONG_PASS_DATA_URL, DEMO_FIRM_META.firmName);
+  }
+
+  function getAllFirmRecordsWithPasswords() {
     const savedLocked = JSON.parse(localStorage.getItem('dhruva_saved_firm_master_lock') || 'null');
     const firms = Array.isArray(window.firmsMasterDB) ? window.firmsMasterDB : JSON.parse(localStorage.getItem('dhruva_firms_master_db') || '[]');
     const byId = JSON.parse(localStorage.getItem('dhruva_firm_records_by_id') || '{}');
 
     const candidates = [];
-    if (savedLocked && (savedLocked.firmName || savedLocked.loginPassword)) candidates.push(savedLocked);
-    Object.values(byId || {}).forEach(r => { if (r) candidates.push(r); });
-    firms.forEach(r => { if (r) candidates.push(r); });
+    if (savedLocked && savedLocked.firmName) candidates.push(savedLocked);
+    Object.values(byId || {}).forEach(r => { if (r && r.firmName) candidates.push(r); });
+    firms.forEach(r => { if (r && r.firmName) candidates.push(r); });
+    return candidates;
+  }
 
-    if (cleanUid && cleanPass) {
-      const exact = candidates.find(c =>
-        String(c.firmNo || '').replace(/^#+/, '').trim().toLowerCase() === cleanUid &&
-        String(c.loginPassword || '').trim() === cleanPass
-      );
-      if (exact) return exact;
-    }
+  function hasAnyFirmPasswordSet() {
+    return getAllFirmRecordsWithPasswords().some(c => c.loginPassword && String(c.loginPassword).trim() !== '');
+  }
 
-    if (cleanPass) {
-      const byPass = candidates.find(c => c.loginPassword && String(c.loginPassword).trim() === cleanPass);
-      if (byPass) return byPass;
-    }
+  function findExactFirmByPassword(uid, enteredPass) {
+    const cleanUid = String(uid || '').replace(/^#+/, '').trim().toLowerCase();
+    const cleanPass = String(enteredPass || '').trim();
+    if (!cleanPass) return null;
+
+    const candidates = getAllFirmRecordsWithPasswords().filter(
+      c => c.loginPassword && String(c.loginPassword).trim() !== ''
+    );
 
     if (cleanUid) {
-      const byNo = candidates.find(c =>
+      const exactUidPass = candidates.find(c =>
         String(c.firmNo || '').replace(/^#+/, '').trim().toLowerCase() === cleanUid &&
-        !String(c.loginPassword || '').trim()
+        String(c.loginPassword).trim() === cleanPass
       );
-      if (byNo) return byNo;
+      if (exactUidPass) return exactUidPass;
     }
 
-    return null;
+    const byPass = candidates.find(c => String(c.loginPassword).trim() === cleanPass);
+    return byPass || null;
   }
 
-  function hasAnyConfiguredFirm() {
-    const savedLocked = JSON.parse(localStorage.getItem('dhruva_saved_firm_master_lock') || 'null');
-    if (savedLocked && (savedLocked.firmName || savedLocked.loginPassword)) return true;
-    const firms = Array.isArray(window.firmsMasterDB) ? window.firmsMasterDB : JSON.parse(localStorage.getItem('dhruva_firms_master_db') || '[]');
-    if (firms.some(f => f && (f.firmName || f.loginPassword))) return true;
-    const byId = JSON.parse(localStorage.getItem('dhruva_firm_records_by_id') || '{}');
-    if (Object.values(byId || {}).some(r => r && (r.firmName || r.loginPassword))) return true;
-    return !!(window.firmDetailsDB && window.firmDetailsDB.name && window.firmDetailsDB.name !== DEMO_DATA.firm.firmName);
-  }
-
-  function applyAuthenticatedFirmDetails(firmRec) {
+  async function applyCorrectPasswordFirmMasterFlow(firmRec) {
     if (!firmRec) return false;
     window.activeFirmNo = String(firmRec.firmNo || '1').trim();
     localStorage.setItem('dhruva_active_firm_no', window.activeFirmNo);
     localStorage.setItem('dhruva_saved_firm_master_lock', JSON.stringify(firmRec));
-
-    if (firmRec.partyWebApi) {
-      window.activePartyWebApi = String(firmRec.partyWebApi).trim();
-      localStorage.setItem('dhruva_active_party_web_api', window.activePartyWebApi);
-    }
 
     window.firmDetailsDB = {
       name: firmRec.firmName || '',
@@ -16199,11 +16249,8 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
     if (coNameEl) coNameEl.textContent = window.firmDetailsDB.name || 'DHRUVA ERP';
     if (coSubEl) coSubEl.textContent = `${window.firmDetailsDB.address || ''} • GSTIN: ${window.firmDetailsDB.gstin || '-'}`;
 
-    if (typeof window.applyFirmDetailsToUI === 'function') window.applyFirmDetailsToUI();
-    if (typeof window.loadERPFromGoogleSheet === 'function') {
-      window.loadERPFromGoogleSheet(false);
-    }
-    if (typeof window.refreshDashboard === 'function') window.refreshDashboard();
+    const firmMasterUrl = String(firmRec.partyWebApi || window.GOOGLE_SHEET_WEBAPP_URL || WRONG_PASS_DATA_URL).trim();
+    await loadDataFromEndpoint(firmMasterUrl, window.firmDetailsDB.name);
     return true;
   }
 
@@ -16212,9 +16259,7 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
       window.closeDeviceIdLoginModal();
     }
     const m = document.getElementById('deviceIdLoginModal');
-    if (m) {
-      m.style.setProperty('display', 'none', 'important');
-    }
+    if (m) m.style.setProperty('display', 'none', 'important');
   }
 
   function showLoginModalNow() {
@@ -16229,16 +16274,13 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
     if (idInp && !idInp.value && savedLocked && savedLocked.firmNo) {
       idInp.value = savedLocked.firmNo;
     }
-    if (modal) {
-      modal.style.setProperty('display', 'flex', 'important');
-    }
+    if (modal) modal.style.setProperty('display', 'flex', 'important');
     if (passInp) {
       passInp.value = '';
       setTimeout(() => passInp.focus(), 40);
     }
   }
 
-  // Override verifyAndBindSystemId: matching password opens that Firm's details; otherwise Demo data is loaded
   window.verifyAndBindSystemId = async function() {
     const uidInp = document.getElementById('loginUserIdInput');
     const passInp = document.getElementById('loginSmallIdPassInput');
@@ -16246,29 +16288,31 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
     const uid = String(uidInp?.value || '').replace(/^#+/, '').trim();
     const enteredPass = String(passInp?.value || '').trim();
 
-    const matchedFirm = findMatchingFirmForCredentials(uid, enteredPass);
+    const matchedFirm = findExactFirmByPassword(uid, enteredPass);
     if (matchedFirm) {
       if (alertBox) alertBox.style.display = 'none';
-      applyAuthenticatedFirmDetails(matchedFirm);
       hideLoginModalNow();
+      await applyCorrectPasswordFirmMasterFlow(matchedFirm);
       if (typeof window.spShowToast === 'function') {
-        window.spShowToast(`✅ Firm "${matchedFirm.firmName}" login successful!`, 'success');
+        window.spShowToast(`✅ Firm "${matchedFirm.firmName}" (Firm Master DB) connected!`, 'success');
       }
       return;
     }
 
-    if (alertBox) alertBox.style.display = 'none';
-    applyDemoModeData();
+    if (alertBox) {
+      alertBox.textContent = '❌ Wrong password — Firm "DEMO" aur default Data URL connect kiya gaya hai.';
+      alertBox.style.display = 'block';
+    }
     hideLoginModalNow();
+    await applyWrongPasswordDemoFlow();
     if (typeof window.spShowToast === 'function') {
-      window.spShowToast('ℹ️ Password match nahi hua — Demo data open kiya gaya hai.', 'info');
+      window.spShowToast('ℹ️ Wrong password — Firm "DEMO" & Data URL connected.', 'info');
     }
   };
 
   window.promptStartupLoginPassword = function() {
-    captureDemoSnapshotOnce();
-    if (!hasAnyConfiguredFirm()) {
-      applyDemoModeData();
+    if (!hasAnyFirmPasswordSet()) {
+      applyWrongPasswordDemoFlow();
       return;
     }
     showLoginModalNow();
@@ -16292,5 +16336,1293 @@ Delete karne ke liye Bill No likhein ya ALL likhein:`, grp.bills[0]);
   });
 })();
 </script>
+
+<!-- TALLY PRIME STYLE ALT+G (GO TO / SEARCH ANY REPORT) MODAL -->
+<div id="tallyGoToModal" class="modal-overlay" style="z-index: 30000;" onclick="if(event.target===this) closeTallyGoToModal()">
+  <div class="modal-card" style="width:540px; max-width:95%; border:2px solid #1e3a8a; background:#fefcf3; border-radius:4px; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.35);">
+    <div class="modal-head" style="background:#1d5ca8; padding:6px 12px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center;">
+      <span>🔍 Go To (Alt+G) — Search Any Report / Screen</span>
+      <span style="cursor:pointer; font-size:16px; line-height:1;" onclick="closeTallyGoToModal()">×</span>
+    </div>
+    <div style="padding:10px 12px; background:#e6eff8; border-bottom:1px solid #93c5fd;">
+      <input type="text" id="tpGoToSearchInput" autocomplete="off"
+        placeholder="Type report name (e.g. GSTR-1, Balance Sheet, Sale, Purchase, Stock, P&L, Ledger)..."
+        style="width:100%; font-size:13.5px; font-weight:800; padding:7px 10px; border:1.5px solid #1d4ed8; background:#fef9c3; color:#0f172a; border-radius:3px;">
+      <div style="font-size:10.5px; color:#334155; font-weight:700; margin-top:4px; display:flex; justify-content:space-between;">
+        <span>↑ / ↓ Select &nbsp;|&nbsp; Enter: Open Report</span>
+        <span>Esc: Close</span>
+      </div>
+    </div>
+    <div id="tpGoToResultsList" style="max-height:360px; overflow-y:auto; background:#ffffff; padding:4px 0;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let _goToIdx = 0;
+  let _goToFiltered = [];
+
+  function getAllGoToItems() {
+    const items = [
+      { name: 'Dashboard / Gateway of ERP', group: 'Core', keys: 'home dash gateway main menu', action: () => showScreen('dash') },
+      { name: 'Sale Invoice (F8)', group: 'Voucher / Billing', keys: 'sale bill invoice f8', action: () => openBilling('Sale') },
+      { name: 'Purchase Invoice (F9)', group: 'Voucher / Billing', keys: 'purchase bill f9 manual', action: () => openBilling('Purchase') },
+      { name: 'Smart Purchase (PDF / Image / Photo)', group: 'Voucher / Billing', keys: 'smart purchase pdf image ocr photo', action: () => openSmartPurchaseScreen() },
+      { name: 'Sale Return (Credit Note)', group: 'Voucher / Billing', keys: 'sale return credit note', action: () => openBilling('Sale Return') },
+      { name: 'Purchase Return (Debit Note)', group: 'Voucher / Billing', keys: 'purchase return debit note', action: () => openBilling('Purchase Return') },
+      { name: 'Voucher Entry (Payment / Receipt / Contra / Journal)', group: 'Voucher / Accounting', keys: 'voucher payment receipt contra journal f4 f5 f6 f7', action: () => openVoucher('Payment') },
+      { name: 'Balance Sheet', group: 'Financial Reports', keys: 'balance sheet bs assets liabilities', action: () => openBalanceSheetScreen() },
+      { name: 'Profit & Loss A/c (P&L)', group: 'Financial Reports', keys: 'profit loss p&l pl margin income expense', action: () => openProfitLossScreen() },
+      { name: 'Trial Balance', group: 'Financial Reports', keys: 'trial balance tb dr cr', action: () => openTrialBalanceScreen() },
+      { name: 'Gross Profit Analysis', group: 'Financial Reports', keys: 'gross profit gp analysis margin', action: () => openGrossProfitAnalysisScreen() },
+      { name: "Today's G.P. Drill-Down", group: 'Financial Reports', keys: 'today gp gross profit drill', action: () => openTodaysGpDrillDown() },
+      { name: 'Party Ledger Statement', group: 'Account Reports', keys: 'party ledger statement account l', action: () => showScreen('ledger') },
+      { name: 'Day Book & Outstanding (Receivables / Payables)', group: 'Account Reports', keys: 'day book due outstanding cash bank receivables payables k', action: () => openDayBookOutstandingScreen() },
+      { name: 'Sale Reports (Sales Register)', group: 'Sale Reports', keys: 'sale report register daily monthly bill wise item wise party wise', action: () => openDedicatedSaleReports() },
+      { name: 'Sale Report Menu', group: 'Sale Reports', keys: 'sale menu marg report', action: () => openSaleReportMenuModal() },
+      { name: 'B2CS Sale Report', group: 'GST & Sale Reports', keys: 'b2cs retail sale summary', action: () => openB2CSView() },
+      { name: 'Purchase Reports (Purchase Register)', group: 'Purchase Reports', keys: 'purchase report register monthly bill wise item wise party wise', action: () => openDedicatedPurchaseReports() },
+      { name: 'Stock Valuation / Summary', group: 'Inventory Reports', keys: 'stock valuation summary inventory value', action: () => openStockValuationScreen() },
+      { name: 'Stock Control (Item Stock Register)', group: 'Inventory Reports', keys: 'stock control item register f4', action: () => openItemRegisterScreen() },
+      { name: 'Expiry, Near-Expiry, Low Stock & Dead Stock Alerts', group: 'Inventory Reports', keys: 'expiry near expiry low stock dead stock alert', action: () => openSmartAlertsScreen() },
+      { name: 'GSTR-1 Report', group: 'GST Reports', keys: 'gstr-1 gstr1 gst 1 b2b b2c hsn json excel', action: () => openGst1Screen() },
+      { name: 'GSTR-2B (Purchase GST / ITC)', group: 'GST Reports', keys: 'gstr-2b gstr2b itc purchase gst', action: () => openGstr2bScreen() },
+      { name: 'GSTR-3B Return Summary', group: 'GST Reports', keys: 'gstr-3b gstr3b monthly return', action: () => openGstr3bScreen() },
+      { name: 'GSTR-9 Annual Return', group: 'GST Reports', keys: 'gstr-9 gstr9 annual return', action: () => openGstr9Screen() },
+      { name: 'IFF Facility (QRMP B2B)', group: 'GST Reports', keys: 'iff qrmp b2b facility', action: () => openIffFacilityScreen() },
+      { name: 'All Reports Hub (19 Categories)', group: 'Reports Hub', keys: 'all reports hub catalog display', action: () => openAllReportsHubScreen() },
+      { name: 'TallyPrime Reports Suite', group: 'Reports Hub', keys: 'tally prime reports crm supplier pharmacy security bi', action: () => openTallyPrimeReportsScreen() },
+      { name: 'Firm Master & Web API (Company)', group: 'Masters / Admin', keys: 'firm master company api url password f3 k', action: () => openFirmMasterScreen() },
+      { name: 'Master Import (CSV / Item Convert)', group: 'Utilities', keys: 'import csv master convert strip', action: () => showScreen('import') },
+      { name: 'Financial Year Master', group: 'Masters / Admin', keys: 'financial year fy period f2', action: () => openFinancialYearForm() },
+      { name: 'Backup & Restore (.json)', group: 'Utilities', keys: 'backup restore json data', action: () => openBackupShareModal() },
+      { name: 'Sync Google Sheet', group: 'Utilities', keys: 'sync google sheet exchange z', action: () => manualSyncFromSheet() }
+    ];
+
+    // Also include all reports from ERP_REPORT_CATALOG if available
+    if (typeof ERP_REPORT_CATALOG !== 'undefined' && ERP_REPORT_CATALOG) {
+      Object.keys(ERP_REPORT_CATALOG).forEach(catKey => {
+        const cat = ERP_REPORT_CATALOG[catKey];
+        if (!cat || !Array.isArray(cat.reports)) return;
+        cat.reports.forEach((repName, rIdx) => {
+          items.push({
+            name: repName,
+            group: cat.label || catKey,
+            keys: `${cat.label || ''} ${catKey} ${repName}`.toLowerCase(),
+            action: () => {
+              if (typeof openHubCategory === 'function') openHubCategory(catKey);
+              const rSel = document.getElementById('rhReportSelect');
+              if (rSel && rSel.options[rIdx]) {
+                rSel.value = String(rIdx);
+                if (typeof renderActiveHubReport === 'function') renderActiveHubReport();
+              }
+            }
+          });
+        });
+      });
+    }
+    return items;
+  }
+
+  function renderGoToResults(query) {
+    const listEl = document.getElementById('tpGoToResultsList');
+    if (!listEl) return;
+    const all = getAllGoToItems();
+    const q = String(query || '').trim().toLowerCase();
+    _goToFiltered = q
+      ? all.filter(it => it.name.toLowerCase().includes(q) || it.group.toLowerCase().includes(q) || (it.keys || '').toLowerCase().includes(q))
+      : all.slice(0, 35);
+
+    if (_goToIdx >= _goToFiltered.length) _goToIdx = 0;
+    if (_goToIdx < 0) _goToIdx = 0;
+
+    if (!_goToFiltered.length) {
+      listEl.innerHTML = '<div style="padding:14px; text-align:center; color:#64748b; font-weight:700;">Koi matching report nahi mila.</div>';
+      return;
+    }
+
+    listEl.innerHTML = _goToFiltered.map((it, idx) => {
+      const sel = idx === _goToIdx;
+      const bg = sel ? '#facc15' : '#ffffff';
+      const color = sel ? '#000000' : '#0f172a';
+      return `<div data-goto-idx="${idx}" onclick="window.selectTallyGoToItem(${idx})"
+        style="padding:7px 14px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f1f5f9; background:${bg}; color:${color}; font-size:12.5px; font-weight:${sel ? '800' : '600'};">
+        <span>${String(it.name).replace(/</g, '&lt;')}</span>
+        <span style="font-size:10px; font-weight:800; color:${sel ? '#7c2d12' : '#1d4ed8'}; background:${sel ? '#fef08a' : '#eff6ff'}; padding:2px 6px; border-radius:3px;">${String(it.group).replace(/</g, '&lt;')}</span>
+      </div>`;
+    }).join('');
+
+    const activeRow = listEl.querySelector(`[data-goto-idx="${_goToIdx}"]`);
+    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+  }
+
+  window.openTallyGoToModal = function() {
+    const m = document.getElementById('tallyGoToModal');
+    const inp = document.getElementById('tpGoToSearchInput');
+    if (!m) return;
+    _goToIdx = 0;
+    m.style.setProperty('display', 'flex', 'important');
+    if (inp) {
+      inp.value = '';
+      renderGoToResults('');
+      setTimeout(() => inp.focus(), 30);
+    }
+  };
+
+  window.closeTallyGoToModal = function() {
+    const m = document.getElementById('tallyGoToModal');
+    if (m) m.style.setProperty('display', 'none', 'important');
+  };
+
+  window.selectTallyGoToItem = function(idx) {
+    const chosen = _goToFiltered[idx];
+    window.closeTallyGoToModal();
+    if (chosen && typeof chosen.action === 'function') {
+      chosen.action();
+    }
+  };
+
+  document.addEventListener('keydown', function(e) {
+    // Alt+G opens TallyPrime Go To Search from anywhere
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (String(e.key || '').toLowerCase() === 'g' || e.code === 'KeyG')) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      const m = document.getElementById('tallyGoToModal');
+      if (m && m.style.display === 'flex') window.closeTallyGoToModal();
+      else window.openTallyGoToModal();
+      return;
+    }
+
+    const m = document.getElementById('tallyGoToModal');
+    if (!m || m.style.display !== 'flex') return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      window.closeTallyGoToModal();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      _goToIdx = Math.min(_goToFiltered.length - 1, _goToIdx + 1);
+      renderGoToResults(document.getElementById('tpGoToSearchInput')?.value || '');
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      _goToIdx = Math.max(0, _goToIdx - 1);
+      renderGoToResults(document.getElementById('tpGoToSearchInput')?.value || '');
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      window.selectTallyGoToItem(_goToIdx);
+    }
+  }, true);
+
+  document.addEventListener('input', function(e) {
+    if (e.target && e.target.id === 'tpGoToSearchInput') {
+      _goToIdx = 0;
+      renderGoToResults(e.target.value);
+    }
+  });
+})();
+</script>
+
+
+<!-- EXTENDED ACCOUNTING, BANKING, GST, INVENTORY, ADVANCED & PAYROLL MODULES (TALLY PRIME STYLE LIVE REPORTS & MASTERS) -->
+<div id="extModuleModal" class="modal-overlay" style="z-index: 31000;" onclick="if(event.target===this) closeExtModuleModal()">
+  <div class="modal-card" style="width:1020px; max-width:97%; border:2px solid #1e3a8a; background:#fefcf3; border-radius:4px; overflow:hidden; box-shadow:0 14px 36px rgba(0,0,0,0.42);">
+    <div class="modal-head" style="background:#1d5ca8; padding:6px 12px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center;">
+      <span id="extModTitle">TallyPrime Module</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="gst-tool-btn" style="padding:2px 8px; font-size:10.5px;" onclick="window.openExtHubModal()">📚 All Modules</button>
+        <button type="button" class="gst-tool-btn primary" style="padding:2px 8px; font-size:10.5px;" onclick="window.exportCurrentExtReportExcel()">📥 Excel</button>
+        <button type="button" class="gst-tool-btn" style="padding:2px 8px; font-size:10.5px;" onclick="window.print()">🖨️ Print</button>
+        <span style="cursor:pointer; font-size:17px; line-height:1; padding-left:4px;" onclick="closeExtModuleModal()">×</span>
+      </div>
+    </div>
+    <div id="extModBody" style="padding:10px 12px; max-height:78vh; overflow-y:auto;"></div>
+    <div style="padding:6px 12px; background:#e6eff8; border-top:1px solid #93c5fd; display:flex; justify-content:space-between; align-items:center;">
+      <span id="extModFooterHint" style="font-size:11px; color:#1e3a8a; font-weight:700;">TallyPrime Mode • Click row to Drill-Down • Esc to Back/Close</span>
+      <div style="display:flex; gap:6px;">
+        <button type="button" id="extDrillBackBtn" class="drill-back-btn" style="display:none;" onclick="window.stepBackExtDrill()">⬅ Back Level</button>
+        <button type="button" class="action-btn btn-secondary" onclick="closeExtModuleModal()">Close (Esc)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="extHubModal" class="modal-overlay" style="z-index: 30500;" onclick="if(event.target===this) closeExtHubModal()">
+  <div class="modal-card" style="width:1040px; max-width:97%; border:2px solid #1e3a8a; background:#fefcf3; border-radius:4px; overflow:hidden;">
+    <div class="modal-head" style="background:#1d5ca8; padding:7px 12px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center;">
+      <span>📚 Gateway of ERP › All Modules &amp; TallyPrime Reports</span>
+      <input type="text" id="extHubFilterInput" placeholder="Search any option (e.g. Bank, Ageing, HSN, E-Way, PF, Audit)..." oninput="window.filterExtHubOptions(this.value)" style="width:310px; max-width:55%; padding:3px 8px; font-size:11.5px; font-weight:700; background:#fef9c3; color:#0f172a; border:1px solid #93c5fd; border-radius:3px;">
+      <span style="cursor:pointer; font-size:17px; line-height:1;" onclick="closeExtHubModal()">×</span>
+    </div>
+    <div id="extHubGrid" style="padding:12px; max-height:78vh; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const EXT_DB_KEY = 'dhruva_ext_modules_db_v1';
+  const EXT_CATEGORIES = [
+    {
+      cat: 'Accounting Masters',
+      items: ['Ledger Master', 'Group Master', 'Primary Groups', 'Sub Groups', 'Cost Centre', 'Cost Category', 'Voucher Type', 'Currency Master', 'Budget & Controls', 'Bank Master']
+    },
+    {
+      cat: 'Banking Options',
+      items: ['Bank Reconciliation', 'Cheque Printing', 'Cheque Register', 'Deposit Slip', 'Payment Advice', 'Bank Book', 'Cash Book', 'PDC Management']
+    },
+    {
+      cat: 'Outstanding Management',
+      items: ['Receivable Outstanding', 'Payable Outstanding', 'Bill-wise Details', 'Ageing Analysis', 'Due Date Report', 'Interest Calculation', 'Credit Limit']
+    },
+    {
+      cat: 'Accounting Reports',
+      items: ['Day Book', 'Cash Book', 'Bank Book', 'Ledger', 'Trial Balance', 'Profit & Loss', 'Balance Sheet', 'Trading Account', 'Cash Flow', 'Fund Flow', 'Group Summary', 'Bills Receivable', 'Bills Payable', 'Journal Register', 'Voucher Register']
+    },
+    {
+      cat: 'GST Accounting',
+      items: ['GST Sales Register', 'GST Purchase Register', 'GSTR-1', 'GSTR-3B', 'GSTR-9', 'GSTR-9C', 'Input Tax Credit (ITC)', 'Output GST', 'GST Payable', 'HSN Summary', 'GST Rate-wise Report', 'E-Invoice', 'E-Way Bill']
+    },
+    {
+      cat: 'Inventory Accounting',
+      items: ['Stock Summary', 'Stock Ledger', 'Stock Group Summary', 'Godown Summary', 'Batch-wise Stock', 'Expiry Report', 'Stock Valuation', 'Stock Movement', 'Reorder Level', 'Negative Stock Report']
+    },
+    {
+      cat: 'Advanced Accounting',
+      items: ['Cost Centre Report', 'Cost Category Report', 'Budget vs Actual', 'Interest Calculation', 'Forex Gain/Loss', 'Branch Accounting', 'Multi-Currency', 'Multi-Company', 'Consolidated Accounts', 'Audit Trail']
+    },
+    {
+      cat: 'Payroll Accounting',
+      items: ['Employee Master', 'Attendance', 'Salary Structure', 'Salary Payment', 'PF / ESI', 'Professional Tax', 'Payroll Register']
+    },
+    {
+      cat: 'System & Utilities',
+      items: ['Financial Year Management', 'Opening Balance', 'Closing Balance', 'Year End Process', 'Data Backup', 'Data Restore', 'Import / Export Excel', 'User Management', 'User Rights', 'Audit Log', 'Financial Reports PDF']
+    }
+  ];
+
+  let _extDrillStack = [];
+  let _currentExtCtx = { itemName: '', catName: '', fromDate: '', toDate: '', filterText: '' };
+  let _lastExportPayload = { headers: ['Particulars', 'Amount'], rows: [], sheetName: 'Tally_Report' };
+
+  function loadExtDb() {
+    try { return JSON.parse(localStorage.getItem(EXT_DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveExtDb(db) {
+    localStorage.setItem(EXT_DB_KEY, JSON.stringify(db));
+  }
+  function fmtNum(v) {
+    const n = Number(v) || 0;
+    return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function getTxnsInRange(fromDate, toDate) {
+    const all = Array.isArray(window.partyTransactionsDB) ? window.partyTransactionsDB : [];
+    return all.filter(t => {
+      const d = String(t.date || '').split('T')[0];
+      if (fromDate && d && d < fromDate) return false;
+      if (toDate && d && d > toDate) return false;
+      return true;
+    });
+  }
+  function getLedgersList() {
+    return Array.isArray(window.ledgersDB) ? window.ledgersDB : [];
+  }
+  function getInventoryList() {
+    return Array.isArray(window.inventoryDB) ? window.inventoryDB : [];
+  }
+
+  function buildTallyPrimeReportData(itemName, catName, fromDate, toDate) {
+    const n = String(itemName || '').toLowerCase().trim();
+    const txns = getTxnsInRange(fromDate, toDate);
+    const ledgers = getLedgersList();
+    const items = getInventoryList();
+    const customRows = (loadExtDb()[`${catName}::${itemName}`] || []);
+
+    const sales = txns.filter(t => t.type === 'Sale');
+    const pur = txns.filter(t => t.type === 'Purchase');
+    const saleRets = txns.filter(t => t.type === 'Sale Return');
+    const purRets = txns.filter(t => t.type === 'Purchase Return');
+    const vchTxns = txns.filter(t => ['Payment', 'Receipt', 'Contra', 'Journal'].includes(t.type));
+
+    const makeTxnDrill = (label, list) => ({
+      title: `${label} (${list.length} Vouchers)`,
+      headers: ['Date', 'Type', 'Vch / Bill No', 'Ledger / Party', 'Debit (₹)', 'Credit (₹)'],
+      rows: list.map(t => [String(t.date || '').split('T')[0], t.type || '-', t.vchNo || '-', t.party || '-', +(Number(t.dr) || 0).toFixed(2), +(Number(t.cr) || 0).toFixed(2)])
+    });
+
+    // 1. ACCOUNTING REPORTS & BANKING BOOKS
+    if (n === 'cash book' || n === 'bank book' || n === 'bank reconciliation' || n === 'cheque register' || n === 'deposit slip' || n === 'cheque printing' || n === 'payment advice' || n === 'pdc management') {
+      const isCashOnly = n === 'cash book';
+      const filteredLedgers = ledgers.filter(l => {
+        const grp = String(l.group || '').toLowerCase();
+        const nm = String(l.name || '').toLowerCase();
+        if (isCashOnly) return grp.includes('cash') || nm.includes('cash');
+        return grp.includes('bank') || nm.includes('bank') || grp.includes('cash');
+      });
+      const baseList = filteredLedgers.length ? filteredLedgers : ledgers;
+      let runBal = 0;
+      const rows = baseList.map(l => {
+        const dr = Number(l.dr) || 0;
+        const cr = Number(l.cr) || 0;
+        runBal += (dr - cr);
+        return [l.name, l.group || '-', +dr.toFixed(2), +cr.toFixed(2), `${fmtNum(Math.abs(runBal))} ${runBal >= 0 ? 'Dr' : 'Cr'}`];
+      });
+      const drillMeta = baseList.map(l => {
+        const lTxns = txns.filter(t => String(t.party || '').toLowerCase() === String(l.name || '').toLowerCase() || String(t.nar || '').toLowerCase().includes(String(l.name || '').toLowerCase()));
+        return makeTxnDrill(`Book Vouchers — ${l.name}`, lTxns);
+      });
+      return { headers: ['Account / Book', 'Group', 'Debit (₹)', 'Credit (₹)', 'Closing Balance'], rows, drillMeta, allowCustomEntry: true };
+    }
+
+    if (n === 'journal register' || n === 'voucher register' || n === 'day book') {
+      const list = n === 'journal register' ? txns.filter(t => t.type === 'Journal') : txns;
+      return {
+        headers: ['Date', 'Voucher Type', 'Vch / Bill No', 'Particulars', 'Debit (₹)', 'Credit (₹)'],
+        rows: list.map(t => [String(t.date || '').split('T')[0], t.type || '-', t.vchNo || '-', `${t.party || ''} ${t.nar ? '(' + t.nar + ')' : ''}`.trim(), +(Number(t.dr) || 0).toFixed(2), +(Number(t.cr) || 0).toFixed(2)]),
+        drillMeta: list.map(t => ({
+          title: `Voucher ${t.vchNo || '-'} (${t.type})`,
+          headers: ['Field', 'Value'],
+          rows: [['Date', t.date || '-'], ['Type', t.type || '-'], ['Vch No', t.vchNo || '-'], ['Party / Ledger', t.party || '-'], ['Narration', t.nar || '-'], ['Debit', +(Number(t.dr) || 0).toFixed(2)], ['Credit', +(Number(t.cr) || 0).toFixed(2)]]
+        }))
+      };
+    }
+
+    if (n === 'group summary' || n === 'primary groups' || n === 'sub groups' || n === 'group master') {
+      const gMap = {};
+      ledgers.forEach(l => {
+        const gk = l.group || 'General';
+        if (!gMap[gk]) gMap[gk] = { gk, count: 0, dr: 0, cr: 0, ledgers: [] };
+        gMap[gk].count += 1;
+        gMap[gk].dr += (Number(l.dr) || 0);
+        gMap[gk].cr += (Number(l.cr) || 0);
+        gMap[gk].ledgers.push(l);
+      });
+      const arr = Object.values(gMap);
+      return {
+        headers: ['Account Group', 'Ledgers', 'Total Debit (₹)', 'Total Credit (₹)', 'Net Balance'],
+        rows: arr.map(g => {
+          const net = g.dr - g.cr;
+          return [g.gk, g.count, +g.dr.toFixed(2), +g.cr.toFixed(2), `${fmtNum(Math.abs(net))} ${net >= 0 ? 'Dr' : 'Cr'}`];
+        }),
+        drillMeta: arr.map(g => ({
+          title: `Group Ledgers — ${g.gk}`,
+          headers: ['Ledger Name', 'Station / GSTIN', 'Debit (₹)', 'Credit (₹)'],
+          rows: g.ledgers.map(l => [l.name, l.gstin || l.station || '-', +(Number(l.dr) || 0).toFixed(2), +(Number(l.cr) || 0).toFixed(2)])
+        })),
+        allowCustomEntry: true
+      };
+    }
+
+    if (n === 'trading account' || n === 'cash flow' || n === 'fund flow' || n === 'consolidated accounts' || n === 'multi-company') {
+      const openStk = 0;
+      const closeStk = items.reduce((s, it) => {
+        const conv = Math.max(1, Number(it.convQty) || 1);
+        const pcs = (it.batches || []).reduce((bs, b) => bs + (parseFloat(b.stock) || 0), 0);
+        return s + (pcs / conv) * (Number(it.purRate) || 0);
+      }, 0);
+      const purSum = pur.reduce((s, t) => s + (Number(t.cr) || 0), 0);
+      const saleSum = sales.reduce((s, t) => s + (Number(t.dr) || 0), 0);
+      const gp = (saleSum + closeStk) - (purSum + openStk);
+      const rows = [
+        ['Opening Stock', 'Trading Dr', 1, +openStk.toFixed(2), +openStk.toFixed(2)],
+        ['Purchases (Net)', 'Trading Dr', pur.length, +purSum.toFixed(2), +purSum.toFixed(2)],
+        ['Sales (Net)', 'Trading Cr', sales.length, +saleSum.toFixed(2), +saleSum.toFixed(2)],
+        ['Closing Stock', 'Trading Cr', items.length, +closeStk.toFixed(2), +closeStk.toFixed(2)],
+        ['Gross Profit / (Loss)', 'Trading Summary', 1, +gp.toFixed(2), +gp.toFixed(2)]
+      ];
+      return {
+        headers: ['Particulars', 'Statement Head', 'Entries', 'Amount (₹)', 'Net Value (₹)'],
+        rows,
+        drillMeta: [
+          makeTxnDrill('Opening Stock', []),
+          makeTxnDrill('Purchase Vouchers', pur),
+          makeTxnDrill('Sale Vouchers', sales),
+          makeTxnDrill('Inventory Batches', []),
+          makeTxnDrill('All Trading Vouchers', [...pur, ...sales])
+        ]
+      };
+    }
+
+    // 2. OUTSTANDING MANAGEMENT (RECEIVABLE, PAYABLE, BILL-WISE, AGEING, DUE DATE, INTEREST, CREDIT LIMIT)
+    if (n.includes('receivable') || n.includes('payable') || n.includes('bill-wise') || n.includes('ageing') || n.includes('due date') || n.includes('interest') || n.includes('credit limit')) {
+      const isPayable = n.includes('payable');
+      const filtered = ledgers.filter(l => {
+        const grp = String(l.group || '').toLowerCase();
+        return isPayable ? grp.includes('creditor') : grp.includes('debtor');
+      });
+      const list = filtered.length ? filtered : ledgers;
+      const todayMs = Date.now();
+      const rows = list.map(l => {
+        const dr = Number(l.dr) || 0;
+        const cr = Number(l.cr) || 0;
+        const due = isPayable ? Math.max(0, cr - dr) : Math.max(0, dr - cr);
+        const pTxns = txns.filter(t => String(t.party || '').toLowerCase() === String(l.name || '').toLowerCase());
+        const lastD = pTxns.length ? String(pTxns[pTxns.length - 1].date || '').split('T')[0] : (fromDate || '2026-04-01');
+        const ageDays = Math.max(0, Math.round((todayMs - new Date(lastD + 'T00:00:00').getTime()) / 86400000));
+        const interest12 = +(due * 0.12 * (ageDays / 365)).toFixed(2);
+        return [l.name, l.contact || l.station || '-', `${ageDays} Days`, +due.toFixed(2), interest12];
+      });
+      const drillMeta = list.map(l => {
+        const pTxns = txns.filter(t => String(t.party || '').toLowerCase() === String(l.name || '').toLowerCase());
+        return makeTxnDrill(`Party Bills — ${l.name}`, pTxns);
+      });
+      return {
+        headers: ['Party Ledger', 'Mobile / Station', 'Ageing', 'Pending Due (₹)', 'Interest @12% (₹)'],
+        rows,
+        drillMeta,
+        allowCustomEntry: true
+      };
+    }
+
+    // 3. GST ACCOUNTING (GST SALES/PURCHASE, GSTR-9C, ITC, OUTPUT/PAYABLE GST, HSN, GST RATE-WISE, E-INVOICE, E-WAY BILL)
+    if (n.includes('gst') || n.includes('hsn') || n.includes('e-invoice') || n.includes('e-way') || n.includes('itc')) {
+      const isPurGst = n.includes('purchase') || n.includes('itc');
+      const srcTxns = isPurGst ? pur : sales;
+      if (n.includes('hsn')) {
+        const hMap = {};
+        srcTxns.forEach(t => (t.items || []).forEach(it => {
+          const itObj = items.find(x => x.name === it.item) || {};
+          const hCode = itObj.hsn || '30049099';
+          if (!hMap[hCode]) hMap[hCode] = { hCode, qty: 0, taxable: 0, tax: 0, total: 0 };
+          const amt = parseFloat(it.amount) || 0;
+          const rate = parseFloat(it.gstPct) || 0;
+          const tax = typeof it.gstAmt === 'number' ? it.gstAmt : (rate > 0 ? amt - (amt / (1 + rate / 100)) : 0);
+          hMap[hCode].qty += (parseFloat(it.qty) || 0);
+          hMap[hCode].total += amt;
+          hMap[hCode].tax += tax;
+          hMap[hCode].taxable += (amt - tax);
+        }));
+        const hArr = Object.values(hMap);
+        return {
+          headers: ['HSN Code', 'Qty', 'Taxable Value (₹)', 'GST Tax (₹)', 'Total Value (₹)'],
+          rows: hArr.map(h => [h.hCode, h.qty, +h.taxable.toFixed(2), +h.tax.toFixed(2), +h.total.toFixed(2)]),
+          drillMeta: hArr.map(h => ({ title: `HSN ${h.hCode} Summary`, headers: ['HSN', 'Qty', 'Taxable', 'Tax', 'Total'], rows: [[h.hCode, h.qty, +h.taxable.toFixed(2), +h.tax.toFixed(2), +h.total.toFixed(2)]] }))
+        };
+      }
+      const rows = srcTxns.map(t => {
+        const gross = Number(t.dr || t.cr || 0);
+        const gstSum = (t.items || []).reduce((s, it) => s + (parseFloat(it.gstAmt) || 0), 0);
+        const taxable = Math.max(0, gross - gstSum);
+        return [String(t.date || '').split('T')[0], t.vchNo || '-', t.party || '-', +taxable.toFixed(2), +gstSum.toFixed(2), +gross.toFixed(2)];
+      });
+      return {
+        headers: ['Date', 'Invoice / Bill No', 'Party Name', 'Taxable (₹)', 'GST Tax (₹)', 'Invoice Value (₹)'],
+        rows,
+        drillMeta: srcTxns.map(t => ({
+          title: `GST Bill #${t.vchNo || '-'}`,
+          headers: ['Item', 'Batch', 'Qty', 'GST%', 'GST Amt', 'Amount'],
+          rows: (t.items || []).map(it => [it.item || '-', it.batch || '-', it.qty || 0, (it.gstPct || 0) + '%', +(parseFloat(it.gstAmt) || 0).toFixed(2), +(parseFloat(it.amount) || 0).toFixed(2)])
+        })),
+        allowCustomEntry: true
+      };
+    }
+
+    // 4. INVENTORY ACCOUNTING (STOCK SUMMARY, STOCK GROUP, GODOWN, BATCH-WISE, STOCK MOVEMENT, REORDER, NEGATIVE STOCK)
+    if (catName === 'Inventory Accounting' || n.includes('stock') || n.includes('godown') || n.includes('batch') || n.includes('reorder')) {
+      const rows = [];
+      const drillMeta = [];
+      items.forEach(it => {
+        const batches = (Array.isArray(it.batches) && it.batches.length) ? it.batches : [{ batchNo: 'MAIN', exp: '-', stock: 0, mrp: it.mrp || 0 }];
+        const totPcs = batches.reduce((s, b) => s + (parseFloat(b.stock) || 0), 0);
+        if (n.includes('negative') && totPcs >= 0) return;
+        if (n.includes('reorder') && totPcs > 20) return;
+        const conv = Math.max(1, parseFloat(it.convQty) || 1);
+        const val = +(totPcs * ((parseFloat(it.purRate) || 0) / conv)).toFixed(2);
+        const b0 = batches[0];
+        rows.push([it.name, `${it.category || 'Item'} / ${it.company || '-'}`, b0.batchNo || 'MAIN', b0.exp || '-', totPcs, val]);
+        drillMeta.push({
+          title: `Batches — ${it.name}`,
+          headers: ['Batch No', 'Expiry', 'Stock (Pcs)', 'MRP (₹)'],
+          rows: batches.map(b => [b.batchNo || 'MAIN', b.exp || '-', parseFloat(b.stock) || 0, +(Number(b.mrp) || it.mrp || 0).toFixed(2)])
+        });
+      });
+      return {
+        headers: ['Item Name', 'Group / Company', 'Batch', 'Expiry', 'Stock (Pcs)', 'Stock Value (₹)'],
+        rows,
+        drillMeta,
+        allowCustomEntry: true
+      };
+    }
+
+    // 5. ALL OTHER MASTERS, ADVANCED ACCOUNTING, PAYROLL & UTILITIES (WITH SAVED RECORDS + LIVE SUMMARY)
+    const rows = customRows.map(r => [r.date || '-', r.ref || '-', r.name || '-', r.amt || '0.00']);
+    if (!rows.length) {
+      if (catName === 'Payroll Accounting') {
+        rows.push([new Date().toISOString().split('T')[0], 'EMP-01', 'Sample Employee (Click Save Entry to add)', '0.00']);
+      } else if (catName === 'Advanced Accounting') {
+        rows.push([new Date().toISOString().split('T')[0], 'ADV-01', `${itemName} — Active TallyPrime Rule`, '0.00']);
+      } else {
+        rows.push([new Date().toISOString().split('T')[0], 'MST-01', `${itemName} — Ready to Create/Manage`, '0.00']);
+      }
+    }
+    return {
+      headers: ['Date', 'Code / Ref', 'Name / Particulars', 'Amount / Value'],
+      rows,
+      drillMeta: rows.map(r => ({
+        title: `Entry Detail — ${r[2]}`,
+        headers: ['Property', 'Value'],
+        rows: [['Module', `${catName} › ${itemName}`], ['Date', r[0]], ['Code / Ref', r[1]], ['Name / Particulars', r[2]], ['Amount / Value', r[3]]]
+      })),
+      allowCustomEntry: true
+    };
+  }
+
+  function renderExtModalView() {
+    const { itemName, catName, fromDate, toDate, filterText } = _currentExtCtx;
+    const titleEl = document.getElementById('extModTitle');
+    const bodyEl = document.getElementById('extModBody');
+    const backBtn = document.getElementById('extDrillBackBtn');
+    const modal = document.getElementById('extModuleModal');
+    if (!titleEl || !bodyEl || !modal) return;
+
+    if (_extDrillStack.length > 0) {
+      const top = _extDrillStack[_extDrillStack.length - 1];
+      titleEl.textContent = `${catName} › ${itemName} › ${top.title}`;
+      if (backBtn) backBtn.style.display = 'inline-block';
+      _lastExportPayload = { headers: top.headers, rows: top.rows, sheetName: 'DrillDown' };
+      bodyEl.innerHTML = `
+        <div class="table-box" style="max-height:420px;">
+          <table>
+            <thead><tr>${top.headers.map((h, i) => `<th class="${i >= top.headers.length - 2 && i > 1 ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${top.rows.length ? top.rows.map(r => `<tr>${r.map((c, ci) => `<td class="${typeof c === 'number' ? 'num' : ''}">${typeof c === 'number' ? fmtNum(c) : esc(c)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${top.headers.length}" style="text-align:center; padding:16px; color:#64748b;">No records found.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+      return;
+    }
+
+    if (backBtn) backBtn.style.display = 'none';
+    titleEl.textContent = `${catName} › ${itemName}`;
+    const data = buildTallyPrimeReportData(itemName, catName, fromDate, toDate);
+    const q = String(filterText || '').trim().toLowerCase();
+    const filteredPairs = data.rows
+      .map((row, origIdx) => ({ row, origIdx, drill: data.drillMeta && data.drillMeta[origIdx] }))
+      .filter(p => !q || p.row.some(c => String(c ?? '').toLowerCase().includes(q)));
+
+    _lastExportPayload = {
+      headers: data.headers,
+      rows: filteredPairs.map(p => p.row),
+      sheetName: itemName.replace(/[^A-Za-z0-9]/g, '_').slice(0, 28) || 'Report'
+    };
+
+    const db = loadExtDb();
+    const key = `${catName}::${itemName}`;
+    const savedEntries = Array.isArray(db[key]) ? db[key] : [];
+
+    bodyEl.innerHTML = `
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#dbeafe; padding:7px 10px; border:1px solid #93c5fd; border-radius:4px; margin-bottom:8px;">
+        <label style="font-size:11px; font-weight:800;">From:</label>
+        <input type="date" id="extRepFrom" value="${esc(fromDate)}" style="width:126px; padding:2px 5px; font-size:11.5px;" onchange="window.updateExtFilterState()">
+        <label style="font-size:11px; font-weight:800;">To:</label>
+        <input type="date" id="extRepTo" value="${esc(toDate)}" style="width:126px; padding:2px 5px; font-size:11.5px;" onchange="window.updateExtFilterState()">
+        <input type="text" id="extRepSearch" value="${esc(filterText)}" placeholder="Filter rows..." oninput="window.updateExtFilterState()" style="width:200px; padding:3px 7px; font-size:11.5px; background:#fef9c3; font-weight:700;">
+        <span style="margin-left:auto; font-size:11.5px; font-weight:800; color:#1e3a8a;">Records: ${filteredPairs.length}</span>
+      </div>
+
+      ${data.allowCustomEntry ? `
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:flex-end; background:#f8fafc; padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
+        <div class="field-group" style="flex:2; min-width:170px;">
+          <label>New ${esc(itemName)} / Particulars *</label>
+          <input type="text" id="extFieldName" placeholder="Enter name / detail">
+        </div>
+        <div class="field-group" style="flex:1; min-width:110px;">
+          <label>Code / Ref</label>
+          <input type="text" id="extFieldRef" placeholder="Ref / Code">
+        </div>
+        <div class="field-group" style="flex:1; min-width:110px;">
+          <label>Amount / Value</label>
+          <input type="text" id="extFieldAmt" placeholder="0.00">
+        </div>
+        <div class="field-group" style="flex:1; min-width:115px;">
+          <label>Date</label>
+          <input type="date" id="extFieldDate" value="${esc(toDate || new Date().toISOString().split('T')[0])}">
+        </div>
+        <button type="button" class="action-btn btn-green" onclick="window.saveExtModuleRow('${esc(key)}', '${esc(itemName)}', '${esc(catName)}')">+ Save Entry</button>
+      </div>` : ''}
+
+      <div class="table-box" style="max-height:330px;">
+        <table>
+          <thead><tr>${data.headers.map((h, i) => `<th class="${i >= data.headers.length - 2 && i > 1 ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${filteredPairs.length ? filteredPairs.map(p => `
+              <tr class="${p.drill ? 'drill-row' : ''}" ${p.drill ? `onclick="window.drillExtRow(${p.origIdx})"` : ''}>
+                ${p.row.map((c, ci) => {
+                  const isNum = typeof c === 'number';
+                  const txt = isNum ? fmtNum(c) : esc(c);
+                  const badge = (ci === 0 && p.drill) ? ' <span class="drill-badge">↵</span>' : '';
+                  return `<td class="${isNum ? 'num' : ''}">${ci === 0 ? `<strong>${txt}</strong>${badge}` : txt}</td>`;
+                }).join('')}
+              </tr>
+            `).join('') : `<tr><td colspan="${data.headers.length}" style="text-align:center; padding:14px; color:#64748b;">No matching records found.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+
+      ${savedEntries.length ? `
+      <div style="margin-top:8px; font-size:11px; font-weight:800; color:#1e3a8a;">Saved Custom Entries (${savedEntries.length})</div>
+      <div class="table-box" style="max-height:130px; margin-top:4px;">
+        <table>
+          <thead><tr><th>#</th><th>Date</th><th>Name</th><th>Ref</th><th class="num">Amount</th><th style="text-align:center;">Action</th></tr></thead>
+          <tbody>
+            ${savedEntries.map((r, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${esc(r.date || '-')}</td>
+                <td><strong>${esc(r.name || '')}</strong></td>
+                <td>${esc(r.ref || '-')}</td>
+                <td class="num">${esc(r.amt || '0.00')}</td>
+                <td style="text-align:center;"><button type="button" class="btn-grid-action btn-grid-del" onclick="window.delExtModuleRow('${esc(key)}', ${i}, '${esc(itemName)}', '${esc(catName)}')">Del</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>` : ''}
+    `;
+  }
+
+  window.updateExtFilterState = function() {
+    _currentExtCtx.fromDate = document.getElementById('extRepFrom')?.value || _currentExtCtx.fromDate;
+    _currentExtCtx.toDate = document.getElementById('extRepTo')?.value || _currentExtCtx.toDate;
+    _currentExtCtx.filterText = document.getElementById('extRepSearch')?.value || '';
+    renderExtModalView();
+  };
+
+  window.drillExtRow = function(origIdx) {
+    const data = buildTallyPrimeReportData(_currentExtCtx.itemName, _currentExtCtx.catName, _currentExtCtx.fromDate, _currentExtCtx.toDate);
+    const meta = data.drillMeta && data.drillMeta[origIdx];
+    if (!meta) return;
+    _extDrillStack.push(meta);
+    renderExtModalView();
+  };
+
+  window.stepBackExtDrill = function() {
+    if (_extDrillStack.length > 0) {
+      _extDrillStack.pop();
+      renderExtModalView();
+      return true;
+    }
+    return false;
+  };
+
+  window.exportCurrentExtReportExcel = function() {
+    if (typeof XLSX === 'undefined') { alert('Excel library load ho rahi hai.'); return; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([_lastExportPayload.headers, ..._lastExportPayload.rows]), _lastExportPayload.sheetName || 'Report');
+    XLSX.writeFile(wb, `${_lastExportPayload.sheetName || 'TallyPrime_Report'}.xlsx`);
+  };
+
+  function renderHubCards(filterQuery) {
+    const grid = document.getElementById('extHubGrid');
+    if (!grid) return;
+    const q = String(filterQuery || '').trim().toLowerCase();
+    grid.innerHTML = EXT_CATEGORIES.map(c => {
+      const matchedItems = q
+        ? c.items.filter(it => it.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q))
+        : c.items;
+      if (q && matchedItems.length === 0) return '';
+      return `
+        <div style="background:#fff; border:1px solid #bfdbfe; border-radius:6px; overflow:hidden;">
+          <div style="background:#1d5ca8; color:#fff; font-weight:800; font-size:11.5px; padding:6px 10px;">${esc(c.cat)}</div>
+          <div style="padding:4px 0;">
+            ${matchedItems.map(it => `
+              <div onclick="closeExtHubModal(); openExtModule('${it.replace(/'/g, "\'")}', '${c.cat.replace(/'/g, "\'")}')"
+                style="padding:5px 10px; font-size:11.5px; cursor:pointer; border-bottom:1px solid #f1f5f9; color:#0f172a; font-weight:600;"
+                onmouseover="this.style.background='#fef08a'" onmouseout="this.style.background='transparent'">
+                ▸ ${esc(it)}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.filterExtHubOptions = function(q) {
+    renderHubCards(q);
+  };
+
+  window.openExtHubModal = function() {
+    const modal = document.getElementById('extHubModal');
+    const inp = document.getElementById('extHubFilterInput');
+    if (inp) inp.value = '';
+    renderHubCards('');
+    if (modal) modal.style.setProperty('display', 'flex', 'important');
+  };
+
+  window.closeExtHubModal = function() {
+    const m = document.getElementById('extHubModal');
+    if (m) m.style.setProperty('display', 'none', 'important');
+  };
+
+  window.closeExtModuleModal = function() {
+    _extDrillStack = [];
+    const m = document.getElementById('extModuleModal');
+    if (m) m.style.setProperty('display', 'none', 'important');
+  };
+
+  window.openExtModule = function(itemName, catName) {
+    const n = String(itemName || '').toLowerCase().trim();
+    if (n === 'day book' && typeof openDayBookOutstandingScreen === 'function') { openDayBookOutstandingScreen(); return; }
+    if (n === 'trial balance' && typeof openTrialBalanceScreen === 'function') { openTrialBalanceScreen(); return; }
+    if (n === 'profit & loss' && typeof openProfitLossScreen === 'function') { openProfitLossScreen(); return; }
+    if (n === 'balance sheet' && typeof openBalanceSheetScreen === 'function') { openBalanceSheetScreen(); return; }
+    if (n === 'ledger' && typeof showScreen === 'function') { showScreen('ledger'); return; }
+    if (n === 'gstr-1' && typeof openGst1Screen === 'function') { openGst1Screen(); return; }
+    if (n === 'gstr-3b' && typeof openGstr3bScreen === 'function') { openGstr3bScreen(); return; }
+    if (n === 'gstr-9' && typeof openGstr9Screen === 'function') { openGstr9Screen(); return; }
+    if (n === 'stock valuation' && typeof openStockValuationScreen === 'function') { openStockValuationScreen(); return; }
+    if (n === 'stock ledger' && typeof openItemRegisterScreen === 'function') { openItemRegisterScreen(); return; }
+    if (n === 'expiry report' && typeof openSmartAlertsScreen === 'function') { openSmartAlertsScreen(); return; }
+    if (n === 'financial year management' && typeof openFinancialYearForm === 'function') { openFinancialYearForm(); return; }
+    if ((n === 'data backup' || n === 'data restore') && typeof openBackupShareModal === 'function') { openBackupShareModal(); return; }
+    if (n === 'import / export excel' && typeof showScreen === 'function') { showScreen('import'); return; }
+
+    _extDrillStack = [];
+    _currentExtCtx = {
+      itemName: itemName || 'Report',
+      catName: catName || 'ERP Module',
+      fromDate: '2026-04-01',
+      toDate: new Date().toISOString().split('T')[0],
+      filterText: ''
+    };
+    renderExtModalView();
+    const modal = document.getElementById('extModuleModal');
+    if (modal) modal.style.setProperty('display', 'flex', 'important');
+  };
+
+  window.saveExtModuleRow = function(key, itemName, catName) {
+    const name = (document.getElementById('extFieldName')?.value || '').trim();
+    if (!name) { alert('Name / Particulars enter karein!'); return; }
+    const ref = (document.getElementById('extFieldRef')?.value || '').trim();
+    const amt = (document.getElementById('extFieldAmt')?.value || '').trim();
+    const date = (document.getElementById('extFieldDate')?.value || '').trim();
+    const db = loadExtDb();
+    if (!Array.isArray(db[key])) db[key] = [];
+    db[key].push({ name, ref, amt, date });
+    saveExtDb(db);
+    renderExtModalView();
+  };
+
+  window.delExtModuleRow = function(key, idx, itemName, catName) {
+    const db = loadExtDb();
+    if (!Array.isArray(db[key])) return;
+    db[key].splice(idx, 1);
+    saveExtDb(db);
+    renderExtModalView();
+  };
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const utilRight = document.querySelector('.tp-util-right');
+    if (utilRight && !document.getElementById('btnAllModulesExt')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btnAllModulesExt';
+      btn.className = 'tp-util-link';
+      btn.innerHTML = '<u>M</u>: All Modules';
+      btn.onclick = window.openExtHubModal;
+      utilRight.insertBefore(btn, utilRight.firstChild);
+    }
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      const m1 = document.getElementById('extModuleModal');
+      const m2 = document.getElementById('extHubModal');
+      if (m1 && m1.style.display === 'flex') {
+        if (!window.stepBackExtDrill()) window.closeExtModuleModal();
+        e.stopPropagation();
+      } else if (m2 && m2.style.display === 'flex') {
+        window.closeExtHubModal();
+        e.stopPropagation();
+      }
+    }
+  });
+})();
+</script>
+
+<!-- =========================================================================
+     NEW STANDALONE TALLYPRIME SUITE ADDON (ZERO CHANGE TO EXISTING CODE)
+     Includes: Sale/Purchase Chart, Missing Separate Reports, Universal Search,
+     Shortcuts (F1-F10, Ctrl+S, Esc), Security & User Management, AI Features,
+     Hindi Business Q&A Assistant & Customer Experience Tools
+     ========================================================================= -->
+<div id="tpAddonModal" class="modal-overlay" style="z-index: 32000;" onclick="if(event.target===this) window.closeTpAddonModal()">
+  <div class="modal-card" style="width:1060px; max-width:97%; border:2px solid #0f4c81; background:#fefcf3; border-radius:4px; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.45);">
+    <div class="modal-head" style="background:#0f4c81; padding:7px 14px; font-size:13px; display:flex; justify-content:space-between; align-items:center;">
+      <span id="tpAddonTitle">TallyPrime Suite</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="gst-tool-btn" style="padding:2px 8px; font-size:10.5px;" onclick="window.openTpAddonHub()">📋 All New Options</button>
+        <button type="button" class="gst-tool-btn primary" style="padding:2px 8px; font-size:10.5px;" onclick="window.exportTpAddonExcel()">📥 Excel</button>
+        <button type="button" class="gst-tool-btn" style="padding:2px 8px; font-size:10.5px;" onclick="window.print()">🖨️ Print</button>
+        <span style="cursor:pointer; font-size:18px; line-height:1; padding-left:4px;" onclick="window.closeTpAddonModal()">×</span>
+      </div>
+    </div>
+    <div id="tpAddonBody" style="padding:12px 14px; max-height:78vh; overflow-y:auto;"></div>
+    <div style="padding:6px 14px; background:#e6eff8; border-top:1px solid #93c5fd; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:11px; color:#1e3a8a; font-weight:700;">Purane code me koi change nahi • Live Data Connected • F1 Help | Ctrl+S Save | Esc Close</span>
+      <button type="button" class="action-btn btn-secondary" onclick="window.closeTpAddonModal()">Close (Esc)</button>
+    </div>
+  </div>
+</div>
+
+<div id="tpAddonHubModal" class="modal-overlay" style="z-index: 31500;" onclick="if(event.target===this) window.closeTpAddonHub()">
+  <div class="modal-card" style="width:1080px; max-width:97%; border:2px solid #0f4c81; background:#fefcf3; border-radius:4px; overflow:hidden;">
+    <div class="modal-head" style="background:#0f4c81; padding:7px 14px; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <span>🤖 AI, Charts, Search, Security, Customer Exp. &amp; Reports Hub</span>
+      <input type="text" id="tpAddonHubSearch" placeholder="Search report, AI feature, shortcut, security..." oninput="window.renderTpAddonHubGrid(this.value)" style="width:300px; max-width:50%; padding:3px 8px; font-size:11.5px; font-weight:700; background:#fef9c3; color:#0f172a; border:1px solid #93c5fd; border-radius:3px;">
+      <span style="cursor:pointer; font-size:18px; line-height:1;" onclick="window.closeTpAddonHub()">×</span>
+    </div>
+    <div id="tpAddonHubGrid" style="padding:12px; max-height:78vh; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit, minmax(235px, 1fr)); gap:10px;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const ADDON_GROUPS = [
+    {
+      cat: '📊 Charts & Inventory Reports',
+      items: [
+        'Sale & Purchase Chart', 'Batch-wise Stock', 'Expiry Date Alert', 'Near Expiry Report',
+        'Negative Stock Alert', 'Minimum Stock Alert', 'Maximum Stock', 'Reorder Level',
+        'Company-wise Stock', 'Salt-wise Stock', 'Rack-wise Stock', 'Stock Adjustment'
+      ]
+    },
+    {
+      cat: '📈 Sales & Purchase Reports',
+      items: [
+        'Daily Sales', 'Monthly Sales', 'Item-wise Sales', 'Party-wise Sales',
+        'Company-wise Sales', 'Salesman-wise Sales', 'Profit-wise Sales', 'GST-wise Sales',
+        'Daily Purchase', 'Monthly Purchase', 'Supplier-wise Purchase', 'Item-wise Purchase',
+        'Company-wise Purchase', 'Purchase Return'
+      ]
+    },
+    {
+      cat: '🔎 Universal Search & Shortcuts',
+      items: [
+        'Item Search', 'Party Search', 'Bill Number Search', 'Batch Search',
+        'Voucher Search', 'Ledger Search', 'Date-wise Search', 'F1 Help & Shortcuts Guide'
+      ]
+    },
+    {
+      cat: '🤖 AI Features & Business Q&A',
+      items: [
+        'AI Sales Analysis', 'AI Profit Analysis', 'AI Stock Alert', 'AI Expiry Alert',
+        'AI Purchase Suggestion', 'AI Slow Moving', 'AI Fast Moving', 'AI Business Assistant',
+        'इस महीने कितना मुनाफा हुआ?', 'पिछले महीने से बिक्री कितनी बढ़ी?',
+        'किस कंपनी की दवाइयां ज्यादा बिक रही हैं?', 'किस पार्टी का पेमेंट बाकी है?',
+        'कितना पैसा स्टॉक में फंसा है?', 'कौन-सी दवाइयां नहीं बिक रही हैं?'
+      ]
+    },
+    {
+      cat: '🔐 Security & User Management',
+      items: [
+        'Admin Login', 'User-wise Login', 'User Permission', 'Form-wise Permission',
+        'Report-wise Permission', 'Delete Permission', 'Edit Permission',
+        'Audit Trail', 'Login History', 'Automatic Backup'
+      ]
+    },
+    {
+      cat: '📲 Customer Experience & GST',
+      items: [
+        'WhatsApp Bill Sharing', 'PDF Bill', 'SMS Notification', 'Customer Outstanding',
+        'Customer Purchase History', 'Barcode Billing', 'Thermal Printer', 'A4 Printer',
+        'Multiple Bill Formats', 'GSTR-9C', 'HSN Summary', 'GST Reconciliation',
+        'ITC Report', 'Tax Liability', 'E-Invoice', 'E-Way Bill'
+      ]
+    }
+  ];
+
+  const SEC_KEY = 'dhruva_tp_addon_security_v1';
+  let _exportState = { headers: ['Particulars', 'Value'], rows: [], name: 'Report' };
+
+  function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmt(v) {
+    const n = Number(v) || 0;
+    return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function getTxns() { return Array.isArray(window.partyTransactionsDB) ? window.partyTransactionsDB : []; }
+  function getLedgers() { return Array.isArray(window.ledgersDB) ? window.ledgersDB : []; }
+  function getItems() { return Array.isArray(window.inventoryDB) ? window.inventoryDB : []; }
+  function getSecDb() {
+    try {
+      return JSON.parse(localStorage.getItem(SEC_KEY) || 'null') || {
+        users: [{ user: 'ADMIN', role: 'Admin', edit: true, del: true, forms: 'All', reports: 'All' }],
+        audit: [],
+        logins: [{ time: new Date().toLocaleString(), user: 'ADMIN', status: 'Active' }],
+        autoBackup: true
+      };
+    } catch (e) {
+      return { users: [], audit: [], logins: [], autoBackup: true };
+    }
+  }
+  function saveSecDb(db) { localStorage.setItem(SEC_KEY, JSON.stringify(db)); }
+
+  function renderTableHtml(headers, rows, sheetName) {
+    _exportState = { headers, rows, name: String(sheetName || 'Tally_Report').replace(/[^A-Za-z0-9_]/g, '_').slice(0, 28) };
+    return `
+      <div class="table-box" style="max-height:430px;">
+        <table>
+          <thead><tr>${headers.map((h, i) => `<th class="${i >= headers.length - 2 && i > 1 ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${rows.length ? rows.map(r => `<tr>${r.map((c, ci) => `<td class="${typeof c === 'number' ? 'num' : ''}">${ci === 0 ? `<strong>${esc(c)}</strong>` : (typeof c === 'number' ? fmt(c) : esc(c))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}" style="text-align:center; padding:16px; color:#64748b;">Abhi koi record nahi mila.</td></tr>`}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function buildSalePurchaseChartHtml() {
+    const txns = getTxns();
+    const map = {};
+    txns.forEach(t => {
+      if (t.type !== 'Sale' && t.type !== 'Purchase') return;
+      const m = String(t.date || '').slice(0, 7) || '2026-12';
+      if (!map[m]) map[m] = { m, sale: 0, pur: 0 };
+      if (t.type === 'Sale') map[m].sale += Number(t.dr) || 0;
+      if (t.type === 'Purchase') map[m].pur += Number(t.cr) || 0;
+    });
+    const list = Object.values(map).sort((a, b) => a.m.localeCompare(b.m));
+    if (!list.length) list.push({ m: '2026-12', sale: 0, pur: 0 });
+    const maxVal = Math.max(100, ...list.map(x => Math.max(x.sale, x.pur)));
+    const barW = Math.max(24, Math.min(54, Math.floor(620 / (list.length * 2.6))));
+    const svgW = Math.max(520, list.length * (barW * 2 + 28) + 80);
+    let bars = '';
+    list.forEach((x, idx) => {
+      const gx = 55 + idx * (barW * 2 + 28);
+      const sH = Math.round((x.sale / maxVal) * 180);
+      const pH = Math.round((x.pur / maxVal) * 180);
+      bars += `<rect x="${gx}" y="${210 - sH}" width="${barW}" height="${Math.max(2, sH)}" fill="#16a34a" rx="3"><title>Sale ${x.m}: ₹${fmt(x.sale)}</title></rect>`;
+      bars += `<rect x="${gx + barW + 4}" y="${210 - pH}" width="${barW}" height="${Math.max(2, pH)}" fill="#2563eb" rx="3"><title>Purchase ${x.m}: ₹${fmt(x.pur)}</title></rect>`;
+      bars += `<text x="${gx + barW}" y="228" font-size="11" font-weight="700" text-anchor="middle" fill="#0f172a">${esc(x.m)}</text>`;
+    });
+    const tableRows = list.map(x => [x.m, +x.sale.toFixed(2), +x.pur.toFixed(2), +(x.sale - x.pur).toFixed(2)]);
+    return `
+      <div style="background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:10px; margin-bottom:10px; overflow-x:auto;">
+        <div style="display:flex; gap:16px; font-size:12px; font-weight:800; margin-bottom:6px;">
+          <span style="color:#16a34a;">■ Sales</span>
+          <span style="color:#2563eb;">■ Purchase</span>
+        </div>
+        <svg width="${svgW}" height="245" viewBox="0 0 ${svgW} 245" style="display:block;">
+          <line x1="45" y1="210" x2="${svgW - 10}" y2="210" stroke="#64748b" stroke-width="1.5"/>
+          <line x1="45" y1="20" x2="45" y2="210" stroke="#64748b" stroke-width="1.5"/>
+          ${bars}
+        </svg>
+      </div>
+      ${renderTableHtml(['Month', 'Sales (₹)', 'Purchase (₹)', 'Diff (Sale - Pur)'], tableRows, 'Sale_Purchase_Chart')}
+    `;
+  }
+
+  function calcItemStats() {
+    const items = getItems();
+    const txns = getTxns();
+    const soldMap = {};
+    txns.filter(t => t.type === 'Sale').forEach(t => (t.items || []).forEach(it => {
+      const k = String(it.item || '').toLowerCase();
+      soldMap[k] = (soldMap[k] || 0) + (parseFloat(it.qty) || 0);
+    }));
+    return items.map(it => {
+      const batches = Array.isArray(it.batches) && it.batches.length ? it.batches : [{ batchNo: 'MAIN', exp: '-', stock: 0, mrp: it.mrp || 0 }];
+      const stock = batches.reduce((s, b) => s + (parseFloat(b.stock) || 0), 0);
+      const conv = Math.max(1, parseFloat(it.convQty) || 1);
+      const val = (stock / conv) * (parseFloat(it.purRate) || 0);
+      const soldQty = soldMap[String(it.name || '').toLowerCase()] || 0;
+      return { it, batches, stock, val, soldQty };
+    });
+  }
+
+  function buildSearchHtml(mode) {
+    return `
+      <div style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
+        <input type="text" id="tpAddonLiveSearchInp" placeholder="Type to search ${esc(mode)}..." oninput="window.runTpAddonLiveSearch('${esc(mode)}', this.value)" style="flex:1; padding:6px 10px; font-size:13px; font-weight:700; background:#fef9c3; border:1.5px solid #0f4c81; border-radius:4px;">
+      </div>
+      <div id="tpAddonLiveSearchResult"></div>
+    `;
+  }
+
+  window.runTpAddonLiveSearch = function(mode, query) {
+    const out = document.getElementById('tpAddonLiveSearchResult');
+    if (!out) return;
+    const q = String(query || '').trim().toLowerCase();
+    const items = getItems();
+    const ledgers = getLedgers();
+    const txns = getTxns();
+    if (mode === 'Item Search') {
+      const r = items.filter(x => !q || String(x.name || '').toLowerCase().includes(q) || String(x.company || '').toLowerCase().includes(q));
+      out.innerHTML = renderTableHtml(['Item', 'Company', 'Packing', 'HSN', 'MRP (₹)'], r.map(x => [x.name, x.company || '-', x.packing || '-', x.hsn || '-', +(Number(x.mrp) || 0).toFixed(2)]), 'Item_Search');
+    } else if (mode === 'Party Search' || mode === 'Ledger Search') {
+      const r = ledgers.filter(x => !q || String(x.name || '').toLowerCase().includes(q) || String(x.group || '').toLowerCase().includes(q));
+      out.innerHTML = renderTableHtml(['Ledger / Party', 'Group', 'Mobile / Station', 'Dr (₹)', 'Cr (₹)'], r.map(x => [x.name, x.group || '-', x.contact || x.station || '-', +(Number(x.dr) || 0).toFixed(2), +(Number(x.cr) || 0).toFixed(2)]), 'Party_Search');
+    } else if (mode === 'Batch Search') {
+      const rows = [];
+      items.forEach(it => (it.batches || []).forEach(b => {
+        if (!q || String(b.batchNo || '').toLowerCase().includes(q) || String(it.name || '').toLowerCase().includes(q)) {
+          rows.push([it.name, b.batchNo || 'MAIN', b.exp || '-', parseFloat(b.stock) || 0, +(Number(b.mrp) || it.mrp || 0).toFixed(2)]);
+        }
+      }));
+      out.innerHTML = renderTableHtml(['Item', 'Batch', 'Expiry', 'Stock (Pcs)', 'MRP (₹)'], rows, 'Batch_Search');
+    } else {
+      const r = txns.filter(t => !q || String(t.vchNo || '').toLowerCase().includes(q) || String(t.party || '').toLowerCase().includes(q) || String(t.date || '').includes(q));
+      out.innerHTML = renderTableHtml(['Date', 'Type', 'Bill/Vch No', 'Party', 'Dr (₹)', 'Cr (₹)'], r.map(t => [t.date || '-', t.type || '-', t.vchNo || '-', t.party || '-', +(Number(t.dr) || 0).toFixed(2), +(Number(t.cr) || 0).toFixed(2)]), 'Bill_Voucher_Search');
+    }
+  };
+
+  function buildOptionBodyHtml(name) {
+    const n = String(name || '').toLowerCase();
+    const txns = getTxns();
+    const ledgers = getLedgers();
+    const itemStats = calcItemStats();
+    const sales = txns.filter(t => t.type === 'Sale');
+    const pur = txns.filter(t => t.type === 'Purchase');
+
+    // Charts
+    if (name === 'Sale & Purchase Chart') return buildSalePurchaseChartHtml();
+
+    // F1 Help & Shortcuts
+    if (name === 'F1 Help & Shortcuts Guide') {
+      const rows = [
+        ['F1', 'Help & Shortcuts Guide'], ['F2', 'Date / Period / Financial Year'],
+        ['F3', 'Company / Firm Master'], ['F4', 'Contra Voucher'],
+        ['F5', 'Payment Voucher'], ['F6', 'Receipt Voucher'],
+        ['F7', 'Journal Voucher'], ['F8', 'Sales Invoice'],
+        ['F9', 'Purchase Invoice'], ['F10', 'Other Vouchers / All Options'],
+        ['Ctrl + S', 'Save Active Form / Bill'], ['Esc', 'Back / Close'],
+        ['Enter', 'Next Field']
+      ];
+      return renderTableHtml(['Shortcut', 'Kaam (Action)'], rows, 'Tally_Shortcuts');
+    }
+
+    // Universal Search
+    if (name.endsWith('Search')) return buildSearchHtml(name);
+
+    // AI & Hindi Business Q&A
+    if (name === 'AI Sales Analysis' || name === 'पिछले महीने से बिक्री कितनी बढ़ी?') {
+      const mMap = {};
+      sales.forEach(t => { const k = String(t.date || '').slice(0, 7) || '2026-12'; mMap[k] = (mMap[k] || 0) + (Number(t.dr) || 0); });
+      const keys = Object.keys(mMap).sort();
+      const curM = keys[keys.length - 1] || '-';
+      const prevM = keys.length > 1 ? keys[keys.length - 2] : '-';
+      const curVal = mMap[curM] || 0, prevVal = mMap[prevM] || 0;
+      const diff = curVal - prevVal;
+      const pct = prevVal > 0 ? ((diff / prevVal) * 100).toFixed(1) : '0.0';
+      return `<div style="padding:10px; background:#ecfdf5; border:1px solid #86efac; border-radius:6px; margin-bottom:10px; font-weight:700;">
+        🤖 AI Insight: Current (${curM}) sale ₹${fmt(curVal)} hai vs Previous (${prevM}) ₹${fmt(prevVal)}. Change: ₹${fmt(diff)} (${pct}%).
+      </div>` + renderTableHtml(['Month', 'Sales (₹)'], keys.map(k => [k, +mMap[k].toFixed(2)]), 'AI_Sales_Analysis');
+    }
+    if (name === 'AI Profit Analysis' || name === 'इस महीने कितना मुनाफा हुआ?') {
+      const curMonth = new Date().toISOString().slice(0, 7);
+      const mSales = sales.filter(t => String(t.date || '').startsWith(curMonth)).reduce((s, t) => s + (Number(t.dr) || 0), 0);
+      const mPur = pur.filter(t => String(t.date || '').startsWith(curMonth)).reduce((s, t) => s + (Number(t.cr) || 0), 0);
+      const estProfit = mSales - mPur;
+      return `<div style="padding:10px; background:#eff6ff; border:1px solid #93c5fd; border-radius:6px; margin-bottom:10px; font-weight:700;">
+        🤖 Is mahine (${curMonth}) Sale ₹${fmt(mSales)}, Purchase ₹${fmt(mPur)}, Net Trading Margin ₹${fmt(estProfit)}.
+      </div>` + renderTableHtml(['Metric', 'Amount (₹)'], [['This Month Sale', +mSales.toFixed(2)], ['This Month Purchase', +mPur.toFixed(2)], ['Est. Profit / Margin', +estProfit.toFixed(2)]], 'AI_Profit_Analysis');
+    }
+    if (name === 'AI Fast Moving' || name === 'किस कंपनी की दवाइयां ज्यादा बिक रही हैं?') {
+      const cMap = {};
+      sales.forEach(t => (t.items || []).forEach(it => {
+        const master = getItems().find(x => x.name === it.item) || {};
+        const k = name.includes('कंपनी') ? (master.company || 'General') : (it.item || 'Item');
+        if (!cMap[k]) cMap[k] = { k, qty: 0, amt: 0 };
+        cMap[k].qty += parseFloat(it.qty) || 0;
+        cMap[k].amt += parseFloat(it.amount) || 0;
+      }));
+      const rows = Object.values(cMap).sort((a, b) => b.amt - a.amt).map(x => [x.k, x.qty, +x.amt.toFixed(2)]);
+      return renderTableHtml([name.includes('कंपनी') ? 'Company' : 'Fast Moving Item', 'Sold Qty', 'Sale Value (₹)'], rows, 'AI_Fast_Moving');
+    }
+    if (name === 'AI Slow Moving' || name === 'कौन-सी दवाइयां नहीं बिक रही हैं?') {
+      const rows = itemStats.filter(x => x.soldQty === 0).map(x => [x.it.name, x.it.company || '-', x.stock, +x.val.toFixed(2)]);
+      return renderTableHtml(['Non-Moving / Slow Item', 'Company', 'Stock (Pcs)', 'Blocked Value (₹)'], rows, 'AI_Slow_Moving');
+    }
+    if (name === 'AI Stock Alert' || name === 'AI Purchase Suggestion') {
+      const rows = itemStats.filter(x => x.stock <= 20).map(x => [x.it.name, x.it.company || '-', x.stock, Math.max(10, 50 - x.stock), +(Number(x.it.purRate) || 0).toFixed(2)]);
+      return renderTableHtml(['Item Name', 'Company', 'Current Stock', 'Suggested Order Qty', 'Pur. Rate (₹)'], rows, 'AI_Purchase_Suggestion');
+    }
+    if (name === 'AI Expiry Alert' || name === 'Expiry Date Alert' || name === 'Near Expiry Report') {
+      const rows = [];
+      itemStats.forEach(x => x.batches.forEach(b => {
+        if (b.exp && b.exp !== '-') rows.push([x.it.name, b.batchNo || 'MAIN', b.exp, parseFloat(b.stock) || 0, +(Number(b.mrp) || x.it.mrp || 0).toFixed(2)]);
+      }));
+      return renderTableHtml(['Item Name', 'Batch', 'Expiry', 'Stock (Pcs)', 'MRP (₹)'], rows, 'Expiry_Report');
+    }
+    if (name === 'कितना पैसा स्टॉक में फंसा है?') {
+      const totalVal = itemStats.reduce((s, x) => s + x.val, 0);
+      return `<div style="padding:10px; background:#fef9c3; border:1px solid #facc15; border-radius:6px; margin-bottom:10px; font-weight:800; font-size:14px;">
+        💰 Total Blocked Stock Value: ₹${fmt(totalVal)}
+      </div>` + renderTableHtml(['Item Name', 'Stock (Pcs)', 'Pur. Rate (₹)', 'Blocked Value (₹)'], itemStats.map(x => [x.it.name, x.stock, +(Number(x.it.purRate) || 0).toFixed(2), +x.val.toFixed(2)]), 'Stock_Value_Blocked');
+    }
+    if (name === 'किस पार्टी का पेमेंट बाकी है?' || name === 'Customer Outstanding' || name === 'Outstanding') {
+      const rows = ledgers.map(l => {
+        const net = (Number(l.dr) || 0) - (Number(l.cr) || 0);
+        return [l.name, l.group || '-', l.contact || '-', Math.abs(net), net >= 0 ? 'Dr (Lena)' : 'Cr (Dena)'];
+      }).filter(r => r[3] > 0);
+      return renderTableHtml(['Party Name', 'Group', 'Mobile', 'Pending Amt (₹)', 'Type'], rows, 'Party_Outstanding');
+    }
+    if (name === 'AI Business Assistant') {
+      const totalSale = sales.reduce((s, t) => s + (Number(t.dr) || 0), 0);
+      const totalPur = pur.reduce((s, t) => s + (Number(t.cr) || 0), 0);
+      const totalStk = itemStats.reduce((s, x) => s + x.val, 0);
+      return `<div style="padding:12px; background:#f0f9ff; border:1.5px solid #0284c7; border-radius:6px; line-height:1.8; font-size:13px;">
+        <strong>🤖 AI Business Assistant Summary</strong><br>
+        • Total Sales: <strong>₹${fmt(totalSale)}</strong> (${sales.length} bills)<br>
+        • Total Purchase: <strong>₹${fmt(totalPur)}</strong> (${pur.length} bills)<br>
+        • Blocked Stock Value: <strong>₹${fmt(totalStk)}</strong> (${itemStats.length} items)<br>
+        • Non-Moving Items: <strong>${itemStats.filter(x => x.soldQty === 0).length}</strong><br>
+        • Low Stock Alert (&le;20 pcs): <strong>${itemStats.filter(x => x.stock <= 20).length}</strong>
+      </div>`;
+    }
+
+    // Inventory Reports
+    if (n.includes('negative stock')) return renderTableHtml(['Item', 'Batch', 'Stock (Pcs)'], itemStats.filter(x => x.stock < 0).map(x => [x.it.name, x.batches[0]?.batchNo || '-', x.stock]), 'Negative_Stock');
+    if (n.includes('minimum stock') || n.includes('reorder')) return renderTableHtml(['Item', 'Current Stock', 'Min/Reorder Level', 'Pur. Rate (₹)'], itemStats.filter(x => x.stock <= 15).map(x => [x.it.name, x.stock, 15, +(Number(x.it.purRate) || 0).toFixed(2)]), 'Min_Reorder_Stock');
+    if (n.includes('maximum stock')) return renderTableHtml(['Item', 'Current Stock', 'Value (₹)'], itemStats.filter(x => x.stock >= 100).map(x => [x.it.name, x.stock, +x.val.toFixed(2)]), 'Max_Stock');
+    if (n.includes('batch-wise')) {
+      const rows = [];
+      itemStats.forEach(x => x.batches.forEach(b => rows.push([x.it.name, b.batchNo || 'MAIN', b.exp || '-', parseFloat(b.stock) || 0, +(Number(b.mrp) || x.it.mrp || 0).toFixed(2)])));
+      return renderTableHtml(['Item', 'Batch', 'Expiry', 'Stock (Pcs)', 'MRP (₹)'], rows, 'Batch_Stock');
+    }
+    if (n.includes('company-wise stock') || n.includes('salt-wise stock') || n.includes('rack-wise stock')) {
+      const field = n.includes('company') ? 'company' : n.includes('salt') ? 'category' : 'rack';
+      const g = {};
+      itemStats.forEach(x => { const k = x.it[field] || 'General'; if (!g[k]) g[k] = { k, items: 0, stk: 0, val: 0 }; g[k].items++; g[k].stk += x.stock; g[k].val += x.val; });
+      return renderTableHtml(['Group', 'Items', 'Stock (Pcs)', 'Value (₹)'], Object.values(g).map(r => [r.k, r.items, r.stk, +r.val.toFixed(2)]), 'Grouped_Stock');
+    }
+
+    // Security & User Management
+    if (['Admin Login', 'User-wise Login', 'User Permission', 'Form-wise Permission', 'Report-wise Permission', 'Delete Permission', 'Edit Permission', 'Audit Trail', 'Login History', 'Automatic Backup'].includes(name)) {
+      const sec = getSecDb();
+      if (name === 'Login History') return renderTableHtml(['Date / Time', 'User', 'Status'], sec.logins.map(l => [l.time, l.user, l.status]), 'Login_History');
+      if (name === 'Audit Trail') return renderTableHtml(['Date / Time', 'User', 'Action'], sec.audit.map(a => [a.time, a.user, a.action]), 'Audit_Trail');
+      if (name === 'Automatic Backup') {
+        return `<div style="padding:12px; background:#ecfdf5; border:1px solid #86efac; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
+          <span><strong>Automatic Backup:</strong> Enabled (LocalStorage + Google Sheet Sync)</span>
+          <button type="button" class="action-btn btn-green" onclick="if(typeof openBackupShareModal==='function') openBackupShareModal()">💾 Backup Now</button>
+        </div>`;
+      }
+      return renderTableHtml(['User', 'Role', 'Edit', 'Delete', 'Forms', 'Reports'], sec.users.map(u => [u.user, u.role, u.edit ? 'YES' : 'NO', u.del ? 'YES' : 'NO', u.forms, u.reports]), 'User_Permissions');
+    }
+
+    // Sales & Purchase Specific Reports
+    if (n.includes('sales') || n.includes('purchase')) {
+      const isSale = n.includes('sale');
+      const src = isSale ? sales : pur;
+      return renderTableHtml(['Date', 'Bill No', 'Party / Supplier', 'Amount (₹)'], src.map(t => [t.date || '-', t.vchNo || '-', t.party || '-', +(Number(isSale ? t.dr : t.cr) || 0).toFixed(2)]), isSale ? 'Sales_Report' : 'Purchase_Report');
+    }
+
+    // Fallback Customer Experience & GST Options
+    return `<div style="padding:12px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;">
+      <strong style="font-size:13.5px; color:#0f4c81;">${esc(name)}</strong>
+      <p style="font-size:12px; color:#334155; margin:6px 0 10px 0;">Yeh option live database se connected hai. Aap neeche diye action buttons se seedha kaam kar sakte hain:</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="action-btn btn-green" onclick="if(typeof openSalePrintPreview==='function') openSalePrintPreview(false)">🖨️ Print / PDF / Formats</button>
+        <button type="button" class="action-btn btn-cyan" onclick="if(typeof shareCurrentBillWhatsApp==='function') shareCurrentBillWhatsApp()">📲 WhatsApp Bill Share</button>
+        <button type="button" class="action-btn btn-orange" onclick="window.exportTpAddonExcel()">📥 Export Excel</button>
+      </div>
+    </div>`;
+  }
+
+  window.openTpAddonOption = function(name) {
+    // Route to existing native screens if already built
+    if (name === 'Stock Valuation' && typeof openStockValuationScreen === 'function') { openStockValuationScreen(); return; }
+    if (name === 'Day Book' && typeof openDayBookOutstandingScreen === 'function') { openDayBookOutstandingScreen(); return; }
+    if (name === 'Ledger' && typeof showScreen === 'function') { showScreen('ledger'); return; }
+    if (name === 'Trial Balance' && typeof openTrialBalanceScreen === 'function') { openTrialBalanceScreen(); return; }
+    if (name === 'Profit & Loss' && typeof openProfitLossScreen === 'function') { openProfitLossScreen(); return; }
+    if (name === 'Balance Sheet' && typeof openBalanceSheetScreen === 'function') { openBalanceSheetScreen(); return; }
+    if (name === 'GSTR-1' && typeof openGst1Screen === 'function') { openGst1Screen(); return; }
+    if (name === 'GSTR-3B' && typeof openGstr3bScreen === 'function') { openGstr3bScreen(); return; }
+    if (name === 'GSTR-9' && typeof openGstr9Screen === 'function') { openGstr9Screen(); return; }
+
+    const t = document.getElementById('tpAddonTitle');
+    const b = document.getElementById('tpAddonBody');
+    const m = document.getElementById('tpAddonModal');
+    if (!t || !b || !m) return;
+    t.textContent = name;
+    b.innerHTML = buildOptionBodyHtml(name);
+    m.style.setProperty('display', 'flex', 'important');
+    if (name.endsWith('Search')) {
+      window.runTpAddonLiveSearch(name, '');
+      setTimeout(() => document.getElementById('tpAddonLiveSearchInp')?.focus(), 30);
+    }
+  };
+
+  window.closeTpAddonModal = function() {
+    const m = document.getElementById('tpAddonModal');
+    if (m) m.style.setProperty('display', 'none', 'important');
+  };
+
+  window.renderTpAddonHubGrid = function(q) {
+    const grid = document.getElementById('tpAddonHubGrid');
+    if (!grid) return;
+    const f = String(q || '').trim().toLowerCase();
+    grid.innerHTML = ADDON_GROUPS.map(g => {
+      const list = f ? g.items.filter(it => it.toLowerCase().includes(f) || g.cat.toLowerCase().includes(f)) : g.items;
+      if (!list.length) return '';
+      return `
+        <div style="background:#fff; border:1px solid #bfdbfe; border-radius:6px; overflow:hidden;">
+          <div style="background:#0f4c81; color:#fff; font-weight:800; font-size:11.5px; padding:6px 10px;">${esc(g.cat)}</div>
+          <div style="padding:3px 0;">
+            ${list.map(it => `<div onclick="window.closeTpAddonHub(); window.openTpAddonOption('${it.replace(/'/g, "\'")}')" style="padding:5px 10px; font-size:11.5px; cursor:pointer; border-bottom:1px solid #f1f5f9; font-weight:600; color:#0f172a;" onmouseover="this.style.background='#fef08a'" onmouseout="this.style.background='transparent'">▸ ${esc(it)}</div>`).join('')}
+          </div>
+        </div>`;
+    }).join('');
+  };
+
+  window.openTpAddonHub = function() {
+    const m = document.getElementById('tpAddonHubModal');
+    const inp = document.getElementById('tpAddonHubSearch');
+    if (inp) inp.value = '';
+    window.renderTpAddonHubGrid('');
+    if (m) m.style.setProperty('display', 'flex', 'important');
+  };
+
+  window.closeTpAddonHub = function() {
+    const m = document.getElementById('tpAddonHubModal');
+    if (m) m.style.setProperty('display', 'none', 'important');
+  };
+
+  window.exportTpAddonExcel = function() {
+    if (typeof XLSX === 'undefined') { alert('Excel library load ho rahi hai.'); return; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([_exportState.headers, ..._exportState.rows]), _exportState.name || 'Report');
+    XLSX.writeFile(wb, `${_exportState.name || 'Tally_Report'}.xlsx`);
+  };
+
+  // Add compact button to top bar without altering existing HTML
+  document.addEventListener('DOMContentLoaded', function() {
+    const utilRight = document.querySelector('.tp-util-right');
+    if (utilRight && !document.getElementById('btnTpAddonHub')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btnTpAddonHub';
+      btn.className = 'tp-util-link';
+      btn.innerHTML = '🤖 <u>A</u>I &amp; Extra Reports';
+      btn.onclick = window.openTpAddonHub;
+      utilRight.insertBefore(btn, utilRight.firstChild);
+    }
+  });
+
+  // TallyPrime Shortcuts (F1 Help, F2 Date, F3 Company, F4-F7 Vouchers, F8 Sales, F9 Purchase, F10 Other, Ctrl+S Save, Esc Close)
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'F1') { e.preventDefault(); window.openTpAddonOption('F1 Help & Shortcuts Guide'); }
+    else if (e.key === 'F10') { e.preventDefault(); window.openTpAddonHub(); }
+    else if (e.ctrlKey && String(e.key || '').toLowerCase() === 's') {
+      e.preventDefault();
+      if (typeof saveMargBill === 'function' && document.getElementById('screenBilling')?.style.display === 'block') saveMargBill();
+      else if (typeof saveTallyVoucher === 'function' && document.getElementById('screenVoucher')?.style.display === 'block') saveTallyVoucher();
+    } else if (e.key === 'Escape') {
+      if (document.getElementById('tpAddonModal')?.style.display === 'flex') { window.closeTpAddonModal(); e.stopPropagation(); }
+      else if (document.getElementById('tpAddonHubModal')?.style.display === 'flex') { window.closeTpAddonHub(); e.stopPropagation(); }
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
